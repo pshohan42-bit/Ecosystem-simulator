@@ -1,0 +1,12 @@
+# Large binary image files
+*.bmp
+*.png
+
+# AGY / Gemini / Antigravity folders
+.gemini/
+.tempmediaStorage/
+brain/
+
+# Dependencies
+node_modules/
+package-lock.json

@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ecosystem Simulator</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .performance-hud {
+            position: absolute;
+            top: 10px; left: 10px;
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            background: var(--bg-sidebar);
+            padding: 8px 12px;
+            border-radius: var(--radius-md);
+            pointer-events: none;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--border-glass);
+            z-index: 100;
+            display: flex;
+            gap: 15px;
+        }
+        .performance-hud span {
+            color: var(--text-main);
+            font-weight: 600;
+        }
+        
+        .toggle-btn {
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            padding: 3px 8px;
+            border-radius: 20px;
+            border: 1px solid var(--border-glass);
+            cursor: pointer;
+            transition: all 0.15s;
+            background: rgba(255,255,255,0.04);
+            color: var(--text-muted);
+            font-family: var(--font-sans);
+        }
+        .toggle-btn:hover {
+            background: rgba(255,255,255,0.08);
+        }
+        .toggle-btn.on {
+            background: var(--accent);
+            color: #07090e;
+            border-color: var(--accent);
+            box-shadow: 0 0 8px var(--accent-glow);
+        }
+
+        .section-header-flex {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="canvas-container" id="canvas-container">
+        <!-- Top Unified Control Bar -->
+        <div class="top-bar">
+            <!-- Performance HUD -->
+            <div class="performance-hud-content">
+                <div>FPS: <span id="val-fps">0</span></div>
+                <div>Tick: <span id="val-tick">0</span></div>
+                <div>Nodes: <span id="val-nodes">0</span></div>
+                <div>Time: <span id="val-daytime">Day</span> (<span id="val-daylight">100%</span>)</div>
+            </div>
+            
+            <!-- Speed Controller -->
+            <div class="speed-controller">
+                <span class="speed-label">SPEED</span>
+                <div class="speed-btn-group">
+                    <button class="speed-btn" data-speed="0" id="speed-pause" title="Pause">⏸</button>
+                    <button class="speed-btn" data-speed="0.5" title="0.5x Speed">0.5x</button>
+                    <button class="speed-btn active" data-speed="1" title="1x Speed">1x</button>
+                    <button class="speed-btn" data-speed="2" title="2x Speed">2x</button>
+                    <button class="speed-btn" data-speed="5" title="5x Speed">5x</button>
+                    <button class="speed-btn" data-speed="10" title="10x Speed">10x</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Floating Node Inspector Window -->
+        <div class="floating-window hidden" id="node-floating-window">
+            <div class="floating-window-header" id="floating-window-header">
+                <span class="floating-window-title" id="floating-title">Node Info</span>
+                <div class="floating-window-controls">
+                    <button class="floating-btn pin" id="btn-floating-pin" title="Pin Window">📌 Pin</button>
+                    <button class="floating-btn close" id="btn-floating-close" title="Close Window">✕</button>
+                </div>
+            </div>
+            <div class="floating-window-content" id="node-floating-content">
+                <div class="empty-state">No node selected</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="sidebar" id="sidebar">
+        <div class="control-panel">
+            <!-- Simulation Controls -->
+            <details class="panel-section" open>
+                <summary class="section-header-flex">
+                    <h3>Simulation</h3>
+                </summary>
+                <div class="section-content">
+                    <div class="button-group">
+                        <button class="btn btn-primary" id="btn-play-pause">
+                            ⏸ Pause
+                        </button>
+                        <button class="btn btn-secondary" id="btn-step">
+                            Step ⏭
+                        </button>
+                    </div>
+                    <div class="button-group" style="margin-top: 6px;">
+                        <button class="btn btn-secondary" id="btn-test-chain" title="Spawn root→stem→leaf chain">
+                            🧪 Test Chain
+                        </button>
+                        <button class="btn btn-secondary" id="btn-reset" title="Reset to seed node">
+                            ↺ Reset
+                        </button>
+                    </div>
+                </div>
+            </details>
+
+            <!-- Interactive Tools Section -->
+            <details class="panel-section" open>
+                <summary class="section-header-flex">
+                    <h3>Interactive Tools</h3>
+                </summary>
+                <div class="section-content">
+                    <div class="button-group" id="tool-mode-group">
+                        <button class="btn btn-secondary btn-active" id="btn-tool-select" title="Select and drag nodes">🖐 Select</button>
+                        <button class="btn btn-secondary" id="btn-tool-create" title="Create custom nodes">➕ Create</button>
+                        <button class="btn btn-secondary" id="btn-tool-delete" title="Delete nodes">❌ Delete</button>
+                    </div>
+                    
+                    <!-- Creator Configuration Panel -->
+                    <div id="creator-panel" class="hidden" style="margin-top: 10px; border-top: 1px dashed var(--border-glass); padding-top: 10px;">
+                        <h4 style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">New Node Config</h4>
+                        
+                        <div class="slider-group">
+                            <label><span>Size</span><span id="val-c-size">14</span></label>
+                            <input type="range" id="sl-c-size" min="5" max="30" step="1" value="14" style="height:4px;">
+                        </div>
+                        
+                        <div class="slider-group" style="margin-top: 6px;">
+                            <label><span>Water (Fraction)</span><span id="val-c-water">0.5</span></label>
+                            <input type="range" id="sl-c-water" min="0" max="1" step="0.1" value="0.5" style="height:4px;">
+                        </div>
+
+                        <div class="slider-group" style="margin-top: 6px;">
+                            <label><span>Sugar (Fraction)</span><span id="val-c-sugar">0.5</span></label>
+                            <input type="range" id="sl-c-sugar" min="0" max="1" step="0.1" value="0.5" style="height:4px;">
+                        </div>
+
+                        <div class="traits-preset-selector" style="margin-top: 10px; margin-bottom: 6px;">
+                            <span style="font-size: 0.7rem; color: var(--text-muted); display: block; margin-bottom: 4px;">Preset Traits</span>
+                            <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+                                <button class="toggle-btn" id="btn-preset-leaf" style="flex:1;">Leaf Presets</button>
+                                <button class="toggle-btn" id="btn-preset-root" style="flex:1;">Root Presets</button>
+                                <button class="toggle-btn" id="btn-preset-vasc" style="flex:1;">Vasc Presets</button>
+                            </div>
+                        </div>
+
+                        <div class="traits-matrix-editor" style="margin-top: 10px; border-top: 1px dashed rgba(255,255,255,0.04); padding-top:6px;">
+                            <span style="font-size: 0.7rem; color: var(--text-muted); display: block; margin-bottom: 6px;">Edit Traits Matrix</span>
+                            <div class="slider-group">
+                                <label><span>Photo</span><span id="val-t-photo">0.25</span></label>
+                                <input type="range" class="trait-editor-slider" data-idx="0" min="0" max="1" step="0.05" value="0.25" style="height:4px;">
+                            </div>
+                            <div class="slider-group" style="margin-top: 4px;">
+                                <label><span>Vascular</span><span id="val-t-vasc">0.25</span></label>
+                                <input type="range" class="trait-editor-slider" data-idx="1" min="0" max="1" step="0.05" value="0.25" style="height:4px;">
+                            </div>
+                            <div class="slider-group" style="margin-top: 4px;">
+                                <label><span>Motile</span><span id="val-t-motile">0.00</span></label>
+                                <input type="range" class="trait-editor-slider" data-idx="2" min="0" max="1" step="0.05" value="0.00" style="height:4px;">
+                            </div>
+                            <div class="slider-group" style="margin-top: 4px;">
+                                <label><span>Defense</span><span id="val-t-defense">0.00</span></label>
+                                <input type="range" class="trait-editor-slider" data-idx="3" min="0" max="1" step="0.05" value="0.00" style="height:4px;">
+                            </div>
+                            <div class="slider-group" style="margin-top: 4px;">
+                                <label><span>Storage</span><span id="val-t-storage">0.10</span></label>
+                                <input type="range" class="trait-editor-slider" data-idx="4" min="0" max="1" step="0.05" value="0.10" style="height:4px;">
+                            </div>
+                            <div class="slider-group" style="margin-top: 4px;">
+                                <label><span>Root</span><span id="val-t-root">0.20</span></label>
+                                <input type="range" class="trait-editor-slider" data-idx="5" min="0" max="1" step="0.05" value="0.20" style="height:4px;">
+                            </div>
+                            <div class="slider-group" style="margin-top: 4px;">
+                                <label><span>Structure</span><span id="val-t-struct">0.20</span></label>
+                                <input type="range" class="trait-editor-slider" data-idx="6" min="0" max="1" step="0.05" value="0.20" style="height:4px;">
+                            </div>
+                            <div class="slider-group" style="margin-top: 4px;">
+                                <label><span>Sensing</span><span id="val-t-sense">0.00</span></label>
+                                <input type="range" class="trait-editor-slider" data-idx="7" min="0" max="1" step="0.05" value="0.00" style="height:4px;">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </details>
+
+            <!-- Environment Section -->
+            <details class="panel-section" open>
+                <summary class="section-header-flex">
+                    <h3>Water</h3>
+                    <div style="display: flex; gap: 4px;">
+                        <button class="toggle-btn on" id="toggle-water">ON</button>
+                        <button class="toggle-btn on" id="toggle-field-values" title="Show field values on zoom">VAL</button>
+                    </div>
+                </summary>
+                <div class="section-content">
+                    <div class="slider-group">
+                        <label>
+                            <span>Regen Rate</span>
+                            <span id="val-water-regen">0.5</span>
+                        </label>
+                        <input type="range" id="sl-water-regen" min="0" max="1" step="0.01" value="0.5">
+                    </div>
+                    
+                    <div class="slider-group">
+                        <label>
+                            <span>Intensity</span>
+                            <span id="val-water-intensity">1.0</span>
+                        </label>
+                        <input type="range" id="sl-water-intensity" min="0" max="1" step="0.01" value="1.0">
+                    </div>
+
+                    <div class="slider-group">
+                        <label>
+                            <span>Noise Scale</span>
+                            <span id="val-water-scale">2.5</span>
+                        </label>
+                        <input type="range" id="sl-water-scale" min="0.5" max="10.0" step="0.1" value="2.5">
+                    </div>
+                    
+                    <div class="slider-group">
+                        <label>
+                            <span>Contrast</span>
+                            <span id="val-water-contrast">1.8</span>
+                        </label>
+                        <input type="range" id="sl-water-contrast" min="0.5" max="5.0" step="0.1" value="1.8">
+                    </div>
+                </div>
+            </details>
+            
+            <details class="panel-section" open>
+                <summary class="section-header-flex">
+                    <h3>Nutrients</h3>
+                    <button class="toggle-btn on" id="toggle-nutrients">ON</button>
+                </summary>
+                <div class="section-content">
+                    <div class="slider-group">
+                        <label>
+                            <span>Regen Rate</span>
+                            <span id="val-nutrient-regen">0.5</span>
+                        </label>
+                        <input type="range" id="sl-nutrient-regen" min="0" max="1" step="0.01" value="0.5">
+                    </div>
+
+                    <div class="slider-group">
+                        <label>
+                            <span>Intensity</span>
+                            <span id="val-nutrient-intensity">1.0</span>
+                        </label>
+                        <input type="range" id="sl-nutrient-intensity" min="0" max="1" step="0.01" value="1.0">
+                    </div>
+
+                    <div class="slider-group">
+                        <label>
+                            <span>Noise Scale</span>
+                            <span id="val-nutrient-scale">3.5</span>
+                        </label>
+                        <input type="range" id="sl-nutrient-scale" min="0.5" max="10.0" step="0.1" value="3.5">
+                    </div>
+
+                    <div class="slider-group">
+                        <label>
+                            <span>Contrast</span>
+                            <span id="val-nutrient-contrast">2.0</span>
+                        </label>
+                        <input type="range" id="sl-nutrient-contrast" min="0.5" max="5.0" step="0.1" value="2.0">
+                    </div>
+                </div>
+            </details>
+
+            <details class="panel-section" open>
+                <summary class="section-header-flex">
+                    <h3>Light & Clouds</h3>
+                </summary>
+                <div class="section-content">
+                    <div style="display: flex; gap: 5px; margin-bottom: 5px;">
+                        <button class="toggle-btn on" id="toggle-light" style="flex: 1;">LIGHT ON</button>
+                        <button class="toggle-btn on" id="toggle-clouds" style="flex: 1;">CLOUDS ON</button>
+                    </div>
+
+                    <div class="slider-group">
+                        <label>
+                            <span>Day Speed</span>
+                            <span id="val-day-speed">0.5</span>
+                        </label>
+                        <input type="range" id="sl-day-speed" min="0" max="1" step="0.01" value="0.5">
+                    </div>
+
+                    <div class="slider-group">
+                        <label>
+                            <span>Cloud Shadow</span>
+                            <span id="val-shadow">0.85</span>
+                        </label>
+                        <input type="range" id="sl-shadow" min="0" max="1" step="0.01" value="0.85">
+                    </div>
+                </div>
+            </details>
+            
+
+            <details class="panel-section" open>
+                <summary class="section-header-flex">
+                    <h3>Node Graph</h3>
+                </summary>
+                <div class="section-content">
+                    <div class="graph-container" id="graph-container">
+                        <canvas id="node-graph" width="280" height="150"></canvas>
+                        <div class="graph-legend" id="graph-legend"></div>
+                        <div class="graph-info" id="graph-info">
+                            <span class="empty-state">Select a node to see its graph</span>
+                        </div>
+                    </div>
+                </div>
+            </details>
+        </div>
+        
+        <div class="sidebar-footer">
+            <div class="instructions">
+                <p><strong>Scroll</strong> to zoom</p>
+                <p><strong>Drag</strong> to pan</p>
+                <p><strong>Double-click</strong> to reset</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="environment.js"></script>
+<script src="node.js"></script>
+<script src="genome.js"></script>
+<script src="signals.js"></script>
+<script src="simulation.js"></script>
+<script src="renderer.js"></script>
+<script src="mutation.js"></script>
+<script src="ui.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
