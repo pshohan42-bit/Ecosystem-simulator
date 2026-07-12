@@ -101,6 +101,7 @@ function computeWaterFlow() {
         let absFlow = abs(flowAmount);
         n.connector_waterFlow = absFlow;
         connector.waterChannel.flowRate = absFlow;
+        connector.waterChannel.flowVal = flowAmount;
     }
 }
 
@@ -155,6 +156,7 @@ function computeSugarFlow() {
         let absFlow = abs(flowAmount);
         n.connector_sugarFlow = absFlow;
         connector.sugarChannel.flowRate = absFlow;
+        connector.sugarChannel.flowVal = flowAmount;
     }
 }
 

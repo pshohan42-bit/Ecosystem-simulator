@@ -159,25 +159,9 @@ function drawNodes() {
         strokeWeight(max(0.5, connector.thickness));
         line(n.x, n.y, n.parentNode.x, n.parentNode.y);
         
-        // ── Flow Direction Indicators (visible when zoomed in) ──────────────
-        if (camZoom > 0.6) {
-            let midX = (n.x + n.parentNode.x) / 2;
-            let midY = (n.y + n.parentNode.y) / 2;
-            
-            // Water flow indicator (blue chevron)
-            if (connector.waterChannel.flowRate > 0.01) {
-                let waterDir = n.getWaterPotential() > n.parentNode.getWaterPotential() ? 1 : -1;
-                drawFlowChevron(n.x, n.y, n.parentNode.x, n.parentNode.y, midX, midY, 
-                               waterDir, [37, 99, 235], connector.waterChannel.flowRate);
-            }
-            
-            // Sugar flow indicator (orange chevron, offset slightly)
-            if (connector.sugarChannel.flowRate > 0.01) {
-                let sugarDir = n.getSugarPotential() > n.parentNode.getSugarPotential() ? 1 : -1;
-                drawFlowChevron(n.x, n.y, n.parentNode.x, n.parentNode.y, 
-                               midX + 3/camZoom, midY + 3/camZoom,
-                               sugarDir, [234, 179, 8], connector.sugarChannel.flowRate);
-            }
+        // ── Flow Particles (visible when zoomed in) ─────────────────────────
+        if (camZoom > 0.4) {
+            drawConnectorFlow(n, n.parentNode, connector);
         }
     }
     
@@ -382,27 +366,77 @@ function drawNodes() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// HELPER: Flow direction chevron
+// HELPERS: Flow animation particles
 // ─────────────────────────────────────────────────────────────────────────────
-function drawFlowChevron(x1, y1, x2, y2, cx, cy, direction, col, flowRate) {
-    // direction: 1 = child→parent, -1 = parent→child
-    let angle = atan2(y2 - y1, x2 - x1);
-    if (direction < 0) angle += PI;
+function drawConnectorFlow(n, parent, connector) {
+    let wRate = connector.waterChannel.flowRate || 0;
+    let sRate = connector.sugarChannel.flowRate || 0;
     
-    let chevSize = constrain(flowRate * 8, 2, 6) / camZoom;
-    let alpha = constrain(flowRate * 300, 40, 180);
+    if (wRate <= 0.005 && sRate <= 0.005) return;
     
-    stroke(col[0], col[1], col[2], alpha);
-    strokeWeight(1.5 / camZoom);
-    noFill();
+    let dx = parent.x - n.x;
+    let dy = parent.y - n.y;
+    let len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 5) return;
     
-    let tipX = cx + cos(angle) * chevSize;
-    let tipY = cy + sin(angle) * chevSize;
-    let leftX = cx + cos(angle + 2.5) * chevSize * 0.7;
-    let leftY = cy + sin(angle + 2.5) * chevSize * 0.7;
-    let rightX = cx + cos(angle - 2.5) * chevSize * 0.7;
-    let rightY = cy + sin(angle - 2.5) * chevSize * 0.7;
+    // Perpendicular unit vector for offset
+    let angle = Math.atan2(dy, dx);
+    let perpX = -Math.sin(angle);
+    let perpY = Math.cos(angle);
     
-    line(leftX, leftY, tipX, tipY);
-    line(rightX, rightY, tipX, tipY);
+    // Offset proportional to connector thickness
+    let thickness = max(0.5, connector.thickness);
+    let offsetDist = thickness * 0.45 + 1.2 / camZoom;
+    
+    // Draw water flow (cyan/blue particles)
+    if (wRate > 0.005) {
+        let wFlowVal = connector.waterChannel.flowVal || 0;
+        let direction = wFlowVal >= 0 ? 1 : -1;
+        let pColor = [56, 189, 248]; // vibrant light blue
+        drawFlowParticlesOnLine(n.x, n.y, parent.x, parent.y, perpX * offsetDist, perpY * offsetDist, direction, wRate, pColor, len);
+    }
+    
+    // Draw sugar flow (golden/orange particles)
+    if (sRate > 0.005) {
+        let sFlowVal = connector.sugarChannel.flowVal || 0;
+        let direction = sFlowVal >= 0 ? 1 : -1;
+        let pColor = [251, 191, 36]; // vibrant amber/gold
+        drawFlowParticlesOnLine(n.x, n.y, parent.x, parent.y, -perpX * offsetDist, -perpY * offsetDist, direction, sRate, pColor, len);
+    }
+}
+
+function drawFlowParticlesOnLine(x1, y1, x2, y2, ox, oy, direction, flowRate, col, len) {
+    // Determine the number of particles based on length (1 particle every 20px)
+    let particleSpacing = 20; 
+    let numParticles = Math.max(1, Math.floor(len / particleSpacing));
+    
+    // Particle size represents flow volume/rate
+    let size = constrain(flowRate * 12 + 1.0, 1.2, 4.0) / camZoom;
+    
+    // Speed of flow (pixels per tick). Higher flow rate = faster movement.
+    let speed = constrain(flowRate * 8.0, 0.4, 4.0);
+    
+    // Animation progress: offset along the line (0..1)
+    let progressOffset = (simTickCount * speed) / len;
+    
+    noStroke();
+    let alpha = constrain(flowRate * 250, 70, 230);
+    fill(col[0], col[1], col[2], alpha);
+    
+    for (let i = 0; i < numParticles; i++) {
+        let t = i / numParticles;
+        
+        // Add flow progress based on direction
+        if (direction > 0) {
+            t = (t + progressOffset) % 1.0;
+        } else {
+            t = (t - progressOffset) % 1.0;
+            if (t < 0) t += 1.0;
+        }
+        
+        let px = lerp(x1, x2, t) + ox;
+        let py = lerp(y1, y2, t) + oy;
+        
+        circle(px, py, size);
+    }
 }

@@ -22,7 +22,7 @@ let envParams = {
     waterMaxCapacity: 8.0,  // Increased ground water capacity for realistic root absorption
     waterRegen: 0.001,
     waterIntensity: 1.0,
-    waterDiffusion: 0.05,   // How quickly water spreads to neighboring cells
+    waterDiffusion: 0.1,   // How quickly water spreads to neighboring cells
     nutrientRegen: 0.001,
     nutrientIntensity: 1.0,
     nutrientDiffusion: 0.02, // How quickly nutrients spread
