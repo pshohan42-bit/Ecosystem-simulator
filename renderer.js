@@ -2,12 +2,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // CAMERA
 let camX, camY;
-let camZoom   = 0.28;
+let camZoom = 0.28;
 let isPanning = false;
 let panStartX, panStartY, camStartX, camStartY;
 
 function initRenderer() {
-    camX = width  / 2 - (WORLD_W / 2) * camZoom;
+    camX = width / 2 - (WORLD_W / 2) * camZoom;
     camY = height / 2 - (WORLD_H / 2) * camZoom;
 }
 
@@ -43,8 +43,8 @@ function drawFields() {
                 rr = lerp(rr, 0, w);
                 gg = lerp(gg, 100, w);
                 // bb stays 255
-            } 
-            
+            }
+
             if (envParams.showNutrients) {
                 let n = nutrientField[r][c] * envParams.nutrientIntensity;
                 rr = lerp(rr, 139, n);
@@ -60,27 +60,27 @@ function drawFields() {
             rect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE + 1, TILE_SIZE + 1);
         }
     }
-    
+
     // ── Field Value Text Overlay (when zoomed in) ───────────────────────
     // Show water and nutrient values on tiles so you can debug field behavior
     if (envParams.showFieldValues && camZoom > 0.8) {
         textAlign(CENTER, CENTER);
         noStroke();
-        
+
         // Skip tiles for readability: show every Nth tile based on zoom
         let skip = camZoom > 2.0 ? 1 : 2;
-        
+
         for (let r = r0; r <= r1; r += skip) {
             for (let c = c0; c <= c1; c += skip) {
                 let cx = c * TILE_SIZE + TILE_SIZE * 0.5;
                 let cy = r * TILE_SIZE + TILE_SIZE * 0.5;
-                
+
                 let wVal = waterField[r][c];
                 let nVal = nutrientField[r][c];
-                
+
                 // Compute background luminance to choose text color
                 let bgLum = ((waterField[r][c] / envParams.waterMaxCapacity) * 0.4 + nutrientField[r][c] * 0.3) * daylightLevel();
-                
+
                 // Water value — use bright cyan on dark bg, dark blue on light bg
                 if (envParams.showWater) {
                     let tSize = max(7, TILE_SIZE * 0.35);
@@ -92,7 +92,7 @@ function drawFields() {
                     }
                     text(nf(wVal, 0, 2), cx, cy - TILE_SIZE * 0.15);
                 }
-                
+
                 // Nutrient value — use bright orange on dark bg, dark brown on light bg
                 if (envParams.showNutrients) {
                     let tSize = max(6, TILE_SIZE * 0.28);
@@ -134,37 +134,35 @@ const TRAIT_COLORS = [
 
 function drawNodes() {
     if (typeof nodes === 'undefined') return;
-    
+
     // ── Draw Connectors ─────────────────────────────────────────────────────
     for (let n of nodes) {
         if (!n.parentNode || n.isDetached) continue;
-        
+
         let connector = n.connector;
         let totalFlow = connector.waterChannel.flowRate + connector.sugarChannel.flowRate;
-        
+
         // Base connector color: brown, brightens with flow
-        let flowIntensity = constrain(totalFlow * 5, 0, 1); // normalize flow for visual
-        
+        let flowIntensity = constrain(totalFlow * 5, 0, 1);
+
         if (n.alive && n.parentNode.alive) {
-            // Living connection: brown → gold with high flow
             let cr = lerp(80, 200, flowIntensity);
             let cg = lerp(60, 160, flowIntensity);
             let cb = lerp(40, 40, flowIntensity);
             stroke(cr, cg, cb, 200);
         } else {
-            // Dead connection: grey, faded
             stroke(60, 60, 60, 80);
         }
-        
+
         strokeWeight(max(0.5, connector.thickness));
         line(n.x, n.y, n.parentNode.x, n.parentNode.y);
-        
-        // ── Flow Particles (visible when zoomed in) ─────────────────────────
-        if (camZoom > 0.4) {
-            drawConnectorFlow(n, n.parentNode, connector);
+
+        // ── Animated Flow Particles ─────────────────────────────────────────
+        if (n.alive && n.parentNode.alive) {
+            drawConnectorFlowParticles(n, n.parentNode, connector);
         }
     }
-    
+
     // ── Draw Nodes ──────────────────────────────────────────────────────────
     for (let n of nodes) {
         // ── Dead Node Rendering ─────────────────────────────────────────────
@@ -174,11 +172,11 @@ function drawNodes() {
             let alpha = lerp(160, 20, n.decompositionProgress);
             let grey = lerp(80, 40, n.decompositionProgress);
             fill(grey, grey, grey, alpha);
-            
+
             // Shrink as decomposition progresses
             let deadSize = n.size * lerp(1.0, 0.4, n.decompositionProgress);
             circle(n.x, n.y, deadSize * 2);
-            
+
             // Decomposition particles (nutrient release)
             if (n.decompositionProgress < 0.8 && camZoom > 0.4) {
                 let particleCount = floor(3 * (1 - n.decompositionProgress));
@@ -193,9 +191,9 @@ function drawNodes() {
             }
             continue;
         }
-        
+
         // ── Living Node Rendering ───────────────────────────────────────────
-        
+
         // Find dominant trait
         let maxTrait = 0;
         let domIdx = 0;
@@ -205,29 +203,29 @@ function drawNodes() {
                 domIdx = i;
             }
         }
-        
+
         let c = TRAIT_COLORS[domIdx];
-        
+
         // Age modifies lightness (scale: 1.5 to 0.8 as it ages up to 300 ticks)
         let ageFactor = constrain(map(n.age, 0, 300, 1.5, 0.8), 0.8, 1.5);
-        
+
         // ── Resource Stress Desaturation (Phase 2) ─────────────────────────
         // Low resources → desaturate the node color (washed out look)
         let healthFactor = constrain(1.0 - n.stress, 0.3, 1.0);
-        
+
         // Blend toward grey when stressed
         let finalR = lerp(120, c[0] * ageFactor, healthFactor);
         let finalG = lerp(120, c[1] * ageFactor, healthFactor);
         let finalB = lerp(120, c[2] * ageFactor, healthFactor);
-        
+
         // Base color
         noStroke();
         fill(finalR, finalG, finalB);
-        
+
         // Size shrinks slightly with low turgor (wilting effect)
         let visualSize = n.size * lerp(0.7, 1.0, n.turgor);
         circle(n.x, n.y, visualSize * 2);
-        
+
         // Water (Turgor) Ring — thinner/more transparent when stressed
         if (n.turgor > 0.05) {
             stroke(37, 99, 235, 180 * n.turgor);
@@ -235,7 +233,7 @@ function drawNodes() {
             noFill();
             circle(n.x, n.y, visualSize * 1.5);
         }
-        
+
         // Sugar (Core)
         noStroke();
         let sugarRatio = constrain(n.sugar / max(1, n.getSugarCapacity()), 0, 1);
@@ -243,7 +241,7 @@ function drawNodes() {
             fill(255, 255, 255, 220);
             circle(n.x, n.y, visualSize * 2 * sugarRatio * 0.6);
         }
-        
+
         // ── Transpiration Particles (Phase 2) ───────────────────────────────
         // Tiny blue droplets rising from nodes that are actively transpiring
         if (n.transpirationLoss > 0.01 && camZoom > 0.4) {
@@ -261,7 +259,7 @@ function drawNodes() {
                 }
             }
         }
-        
+
         // Selection highlight
         if (typeof selectedNode !== 'undefined' && selectedNode === n) {
             stroke(255);
@@ -282,11 +280,11 @@ function drawNodes() {
     }
 
     // ── Creation State Connector Preview ──────────────────────────────────────
-    if (typeof currentToolMode !== 'undefined' && currentToolMode === 'create' && 
+    if (typeof currentToolMode !== 'undefined' && currentToolMode === 'create' &&
         typeof creationState !== 'undefined' && creationState === 'placed_node' && newlyCreatedNode) {
-        
+
         let mWorld = screenToWorld(mouseX, mouseY);
-        
+
         // Find if hovering over a valid potential parent node
         let hoverNode = null;
         for (let n of nodes) {
@@ -297,13 +295,13 @@ function drawNodes() {
                 break;
             }
         }
-        
+
         // Render preview line
         if (hoverNode) {
             stroke(56, 189, 248, 180); // Bright cyan
             strokeWeight(3.0);
             line(newlyCreatedNode.x, newlyCreatedNode.y, hoverNode.x, hoverNode.y);
-            
+
             // Draw hover indicator around potential parent
             noFill();
             stroke(56, 189, 248, 255);
@@ -328,10 +326,10 @@ function drawNodes() {
     // ── Tool Mode Cursor Overlays ─────────────────────────────────────────────
     if (mouseX >= 0 && mouseX <= width && mouseY >= 0 && mouseY <= height) {
         let mWorld = screenToWorld(mouseX, mouseY);
-        
+
         if (currentToolMode === 'create' && creationState === 'idle') {
             let config = getNewNodeConfig();
-            
+
             // Draw a ghost node showing size and color (based on traits)
             let traits = config.traits;
             let maxTrait = 0;
@@ -343,11 +341,11 @@ function drawNodes() {
                 }
             }
             let c = TRAIT_COLORS[domIdx];
-            
+
             noStroke();
             fill(c[0], c[1], c[2], 80); // Translucent
             circle(mWorld.x, mWorld.y, config.size * 2);
-            
+
             // Outer dashed boundary
             stroke(c[0], c[1], c[2], 120);
             strokeWeight(1 / camZoom);
@@ -366,77 +364,90 @@ function drawNodes() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// HELPERS: Flow animation particles
+// HELPER: Animated flow particles along connectors
 // ─────────────────────────────────────────────────────────────────────────────
-function drawConnectorFlow(n, parent, connector) {
-    let wRate = connector.waterChannel.flowRate || 0;
-    let sRate = connector.sugarChannel.flowRate || 0;
-    
-    if (wRate <= 0.005 && sRate <= 0.005) return;
-    
-    let dx = parent.x - n.x;
-    let dy = parent.y - n.y;
+
+/**
+ * Draw animated water and sugar flow particles along a connector.
+ * Water (cyan) and sugar (gold) travel on opposite sides of the line.
+ * Particle count, size, speed, and opacity are all proportional to actual flow rate.
+ */
+function drawConnectorFlowParticles(child, parent, connector) {
+    let dx = parent.x - child.x;
+    let dy = parent.y - child.y;
     let len = Math.sqrt(dx * dx + dy * dy);
-    if (len < 5) return;
-    
-    // Perpendicular unit vector for offset
+    if (len < 4) return;
+
+    // Perpendicular unit vector — offsets water vs sugar to opposite sides
     let angle = Math.atan2(dy, dx);
     let perpX = -Math.sin(angle);
     let perpY = Math.cos(angle);
-    
-    // Offset proportional to connector thickness
+
+    // Offset distance scales with connector thickness
     let thickness = max(0.5, connector.thickness);
-    let offsetDist = thickness * 0.45 + 1.2 / camZoom;
-    
-    // Draw water flow (cyan/blue particles)
-    if (wRate > 0.005) {
-        let wFlowVal = connector.waterChannel.flowVal || 0;
-        let direction = wFlowVal >= 0 ? 1 : -1;
-        let pColor = [56, 189, 248]; // vibrant light blue
-        drawFlowParticlesOnLine(n.x, n.y, parent.x, parent.y, perpX * offsetDist, perpY * offsetDist, direction, wRate, pColor, len);
+    let offsetDist = thickness * 0.4 + 1.5;
+
+    // Water flow (cyan/blue)
+    let wRate = connector.waterChannel.flowRate || 0;
+    if (wRate > 0.003) {
+        let wDir = (connector.waterChannel.flowVal || 0) >= 0 ? 1 : -1;
+        drawFlowDots(
+            child.x, child.y, parent.x, parent.y,
+            perpX * offsetDist, perpY * offsetDist,
+            wDir, wRate, [56, 189, 248], len
+        );
     }
-    
-    // Draw sugar flow (golden/orange particles)
-    if (sRate > 0.005) {
-        let sFlowVal = connector.sugarChannel.flowVal || 0;
-        let direction = sFlowVal >= 0 ? 1 : -1;
-        let pColor = [251, 191, 36]; // vibrant amber/gold
-        drawFlowParticlesOnLine(n.x, n.y, parent.x, parent.y, -perpX * offsetDist, -perpY * offsetDist, direction, sRate, pColor, len);
+
+    // Sugar flow (gold/amber)
+    let sRate = connector.sugarChannel.flowRate || 0;
+    if (sRate > 0.003) {
+        let sDir = (connector.sugarChannel.flowVal || 0) >= 0 ? 1 : -1;
+        drawFlowDots(
+            child.x, child.y, parent.x, parent.y,
+            -perpX * offsetDist, -perpY * offsetDist,
+            sDir, sRate, [251, 191, 36], len
+        );
     }
 }
 
-function drawFlowParticlesOnLine(x1, y1, x2, y2, ox, oy, direction, flowRate, col, len) {
-    // Determine the number of particles based on length (1 particle every 20px)
-    let particleSpacing = 20; 
-    let numParticles = Math.max(1, Math.floor(len / particleSpacing));
-    
-    // Particle size represents flow volume/rate
-    let size = constrain(flowRate * 12 + 1.0, 1.2, 4.0) / camZoom;
-    
-    // Speed of flow (pixels per tick). Higher flow rate = faster movement.
-    let speed = constrain(flowRate * 8.0, 0.4, 4.0);
-    
-    // Animation progress: offset along the line (0..1)
-    let progressOffset = (simTickCount * speed) / len;
-    
+/**
+ * Draw animated dots flowing along a line segment.
+ * @param {number} x1,y1     Start point (child node position)
+ * @param {number} x2,y2     End point (parent node position)
+ * @param {number} ox,oy     Perpendicular offset (for side-by-side channels)
+ * @param {number} direction  1 = child→parent, -1 = parent→child
+ * @param {number} flowRate   Absolute flow rate (units/tick)
+ * @param {number[]} col      RGB color array
+ * @param {number} len        Length of the connector in world units
+ */
+function drawFlowDots(x1, y1, x2, y2, ox, oy, direction, flowRate, col, len) {
+    // Number of particles: more flow = more dots, at least 1
+    let numDots = constrain(Math.round(len / 18 * constrain(flowRate * 6, 0.3, 1.5)), 1, 12);
+
+    // Dot radius: larger dots = more flow volume
+    let dotSize = constrain(flowRate * 10 + 0.8, 1.0, 3.5);
+
+    // Animation speed: faster flow = faster animation
+    let speed = constrain(flowRate * 6.0, 0.3, 3.5);
+
+    // Phase offset animates over time
+    let phase = (simTickCount * speed * 0.012);
+
     noStroke();
-    let alpha = constrain(flowRate * 250, 70, 230);
+    let alpha = constrain(flowRate * 200, 50, 220);
     fill(col[0], col[1], col[2], alpha);
-    
-    for (let i = 0; i < numParticles; i++) {
-        let t = i / numParticles;
-        
-        // Add flow progress based on direction
-        if (direction > 0) {
-            t = (t + progressOffset) % 1.0;
-        } else {
-            t = (t - progressOffset) % 1.0;
-            if (t < 0) t += 1.0;
-        }
-        
+
+    for (let i = 0; i < numDots; i++) {
+        // Evenly space dots along the line, then animate
+        let t = (i / numDots + phase) % 1.0;
+
+        // Reverse direction if flowing parent→child
+        if (direction < 0) t = 1.0 - t;
+
         let px = lerp(x1, x2, t) + ox;
         let py = lerp(y1, y2, t) + oy;
-        
-        circle(px, py, size);
+
+        circle(px, py, dotSize * 2);
     }
 }
+
