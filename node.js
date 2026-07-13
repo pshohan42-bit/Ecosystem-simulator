@@ -9,6 +9,10 @@ class Node {
         this.id = nextNodeId++;
         this.x = x;
         this.y = y;
+        this.px = x; // Verlet previous x
+        this.py = y; // Verlet previous y
+        this.baseAngle = directionAngle; // Current global rotation
+        
         this.age = 0;
         this.alive = true;
         
@@ -17,13 +21,14 @@ class Node {
         this.traits = traitMatrix; // array of 8 floats, sum=1
         
         // Physical State
-        this.size = 12.0; // Starts at 12 radius (diameter 24 = exactly 1 environment tile)
+        this.size = parentNode ? 2.0 : 12.0; // Children start tiny (2.0), Seed starts at 12
         this.turgor = 1.0;
         this.stress = 0.0;
         
-        // Resources (start with some base amounts)
-        this.water = this.getWaterCapacity();
-        this.sugar = this.getSugarCapacity();
+        // Resources
+        // Seed starts full. Children start completely empty (0) and get endowed by the parent in simulation.js
+        this.water = parentNode ? 0 : this.getWaterCapacity();
+        this.sugar = parentNode ? 0 : this.getSugarCapacity();
         
         // ── Resource Deltas (Phase 2) ───────────────────────────────────────
         // Track how resources changed this tick (for genome rules in Phase 3)
@@ -52,6 +57,16 @@ class Node {
         this.isAnchored = false;
         this.isDetached = false;       // true if connector has been severed
         
+        // ── Meristem Slot System ────────────────────────────────────────────
+        this.slotIntervalAngle = Math.PI / 3; // 60 degrees by default (6 slots)
+        this.parentSlotIndex = 3;             // Default parent slot (6 o'clock = index 3 for 6-slot system)
+        this.occupiedSlots = {};              // Maps slotIndex -> childNode
+        
+        // Phase 3: Rule engine triggers
+        this.wantsToGrow = false;
+        this.growBias = null;
+        this.sizeCapMod = 0;                  // Adjustments from ADJUST_PROPERTY
+        
         // Connector (PART OF NODE)
         this.connector = {
             directionAngle: directionAngle,
@@ -60,6 +75,24 @@ class Node {
             waterChannel: { flowRate: 0 },
             sugarChannel: { flowRate: 0 }
         };
+    }
+    
+    getSizeCap() {
+        return this.genome.sizeCap + this.sizeCapMod;
+    }
+
+    get sizeRatio() {
+        return this.size / this.getSizeCap();
+    }
+    
+    get sugarRatio() {
+        let cap = this.getSugarCapacity();
+        return cap > 0 ? this.sugar / cap : 0;
+    }
+
+    get waterRatio() {
+        let cap = this.getWaterCapacity();
+        return cap > 0 ? this.water / cap : 0;
     }
     
     getWaterCapacity() {

@@ -167,8 +167,7 @@
 
   ALLOCATION PARAMETERS:
     totalAllocationBudget
-    allocationDecayRate
-    startingChildAllocation[8]    ← genome-specified bias for children at spawn
+    startingChildAllocation[8]    ← genome-specified default bias for children at spawn
 
   SIGNAL PARAMETERS (per axis × 8):
     signalEmissionRate[8]
@@ -219,10 +218,9 @@
   | Category | Actions |
   |---|---|
   | **Growth** | `GROW_MERISTEM(bias[8], direction, split_ratio)`, `THICKEN_CONNECTOR` |
-  | **Allocation** | `SHIFT_ALLOCATION(axis, ±delta)`, `SET_ALLOCATION_TARGET(axis, value)` |
   | **Resource** | `STORE(resource, amount)`, `RELEASE(resource, amount)`, `SEND_TO_PARENT(resource, amount)`, `SEND_TO_CHILDREN(resource, amount)` |
   | **Structural** | `ANCHOR`, `UNANCHOR`, `DETACH` |
-  | **State** | `SUPPRESS_GROWTH`, `ACTIVATE_SLOT(index)`, `SET_DECAY_RATE(rate)` |
+  | **State** | `SUPPRESS_GROWTH`, `ACTIVATE_SLOT(index)` |
   | **Terminal** | `DIE` |
 
 - [ ] **3.4 — Implement the rule evaluator** (spec §9 rule ordering):
@@ -230,12 +228,6 @@
   - **All matching rules execute** — evaluate conditions sequentially and execute all rules where conditions are met.
   - Rule order determines execution priority: actions executed later in the rule list can override or modify previous ones if conflicting. This allows complex multi-action behaviors in a single tick (e.g. MUTATE + GROW_MERISTEM).
 
-- [ ] **3.5 — Implement allocation decay** (spec §7, tick step 8):
-  ```
-  target = evaluate genome rules → extract allocation target
-  allocation += (target - allocation) × decayRate
-  renormalize: sum(allocation) = totalAllocationBudget
-  ```
 
 - [ ] **3.6 — Create the default seed genome** using the example rule sets from spec §9:
   - Start with the "Seedling genome" example (6 rules)
@@ -244,7 +236,7 @@
 - [ ] **3.7 — Genome inspector UI:** Show the active rule list in the sidebar. Highlight which rule fired this tick. Show allocation vector as 8 trait bars (CSS already supports this in `style.css`).
 
 ### ✅ Test Checkpoint
-> Seed node spawns with baseline allocation. Each tick, the genome inspector shows which rule is evaluating. `SHIFT_ALLOCATION` causes visible color drift. `sugar_delta` conditions respond correctly (node knows if it's gaining or losing sugar). Allocation decay is smooth. `ANCHOR` makes node resist physics movement.
+> Seed node spawns with baseline allocation. Each tick, the genome inspector shows which rule is evaluating. `sugar_delta` conditions respond correctly (node knows if it's gaining or losing sugar). `ANCHOR` makes node resist physics movement.
 
 ---
 
@@ -280,11 +272,11 @@
 **Goal:** Nodes divide. Branching organisms emerge from `GROW_MERISTEM` actions.
 
 ### Tasks
-- [ ] **5.1 — Meristem slot system** (spec §10):
-  - Each node's genome defines slots: `{ offsetAngle, priority, fired: bool }`
-  - Slots are binary: fired or dormant. No graded activation.
-  - Slots fire in genome-defined priority order.
-  - Each slot fires **at most once**.
+- [x] **5.1 — Meristem slot system** (spec §10):
+  - Each node's genome defines slots radially using a clock analogy (gaps between adjacent slots are equal, including parent slot, e.g. 60° interval yielding 6 slots).
+  - Parent slot defaults to index 3 (6 o'clock) but is evolvable.
+  - Slots are single-use: when slot fires, child node is stored in `occupiedSlots` mapping.
+  - Child inherits absolute base angle cascaded from parent slot angle.
 
 - [ ] **5.2 — Implement `GROW_MERISTEM` action fully** (spec §9):
   Preconditions:
@@ -307,7 +299,12 @@
 
 - [ ] **5.5 — Organism traversal:** Walk the parent-child tree to compute organism-level stats (total nodes, total sugar, total mass, generation count).
 
-- [ ] **5.6 — Structural stress:** Nodes supporting descendants accumulate stress proportional to total descendant mass × gravity. High stress → connector breakage risk. `THICKEN_CONNECTOR` action mitigates this.
+- [x] **5.6 — Physics & Spring Constraints Solver**:
+  - Run Verlet integration updates (damping, friction, wind/gravity).
+  - Solve repulsion constraints (hard boundaries pushing overlapping nodes apart).
+  - Solve distance springs to keep parent-child distance at rest length.
+  - Solve angular springs to pull branches toward slot target angles.
+  - Sever connectors (`isDetached = true`) if stretched > 150% of rest length, and clear parent slot mapping.
 
 - [ ] **5.7 — Cascade behavior on death:** When a node dies, children lose parent resource flow. Children survive only if they can self-sustain (sufficient `fluid_absorption` and `light_response`). Otherwise cascade death propagates.
 

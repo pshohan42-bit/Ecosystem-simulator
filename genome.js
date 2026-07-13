@@ -38,13 +38,15 @@ class Genome {
         this.decompositionRate = 0.005;   // fraction of remaining resources released per tick when dead
 
         // ── Growth Parameters ───────────────────────────────────────────────
-        this.growthRate = 0.002;          // size growth rate per tick
+        this.growthRate = 0.0005;         // size growth rate per tick (reduced to slow explosion)
         this.growthSugarCost = 0.5;       // sugar cost per unit of size growth
         this.growthWaterCost = 0.5;       // water cost per unit of size growth
 
         // Base Rates
         this.baseRespirationRate = 0.002; // Base cost per unit of size per tick
 
+        // Trait metabolic costs (multipliers)
+        // 0=Photo, 1=Vascular, 2=Motile, 3=Defense, 4=Storage, 5=Root, 6=Structure, 7=Sensing
         // Trait metabolic costs (multipliers)
         // 0=Photo, 1=Vascular, 2=Motile, 3=Defense, 4=Storage, 5=Root, 6=Structure, 7=Sensing
         this.traitMetabolicCosts = [
@@ -57,5 +59,139 @@ class Genome {
             0.4,  // Structure (low - mostly dead wood/lignin)
             2.0   // Sensing (very high - neural activity)
         ];
+
+        // ── Rule Engine (Phase 3) ───────────────────────────────────────────
+        this.mutationRate = 0.05;
+        this.instructionRules = []; // The raw data
+        this.compiledRules = [];    // The fast executable functions
+
+        this.generateDefaultSeedRules();
+        this.compileRules();
+    }
+
+    generateDefaultSeedRules() {
+        this.instructionRules = [
+            {
+                // IF own.sugar < 0.2 THEN DIE
+                conditions: [ { op: "LT", type: "VAR", left: "sugar", right: 0.2 } ],
+                actions: [ { type: "DIE" } ]
+            },
+            {
+                // IF env.light > 0.6 AND own.sizeRatio > 0.7 AND own.sugarRatio > 0.6
+                // THEN GROW_MERISTEM (Prevents parent from starving itself!)
+                conditions: [
+                    { op: "GT", type: "ENV", left: "light", right: 0.6 },
+                    { op: "GT", type: "VAR", left: "sizeRatio", right: 0.7 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.6 }
+                ],
+                actions: [
+                    { type: "GROW_MERISTEM", bias: [0.8, 0.05, 0, 0, 0, 0.05, 0, 0.1] }
+                ]
+            }
+        ];
+    }
+
+    compileRules() {
+        this.compiledRules = [];
+        for (let ruleData of this.instructionRules) {
+            let condFuncs = ruleData.conditions.map(c => this.compileCondition(c));
+            let actFuncs = ruleData.actions.map(a => this.compileAction(a));
+
+            this.compiledRules.push({
+                check: (node) => {
+                    for (let i = 0; i < condFuncs.length; i++) {
+                        if (!condFuncs[i](node)) return false;
+                    }
+                    return true;
+                },
+                execute: (node) => {
+                    for (let i = 0; i < actFuncs.length; i++) {
+                        actFuncs[i](node);
+                    }
+                }
+            });
+        }
+    }
+
+    compileCondition(cond) {
+        if (cond.type === "AND") {
+            let funcs = cond.conditions.map(c => this.compileCondition(c));
+            return (n) => {
+                for (let i = 0; i < funcs.length; i++) {
+                    if (!funcs[i](n)) return false;
+                }
+                return true;
+            };
+        }
+        if (cond.type === "OR") {
+            let funcs = cond.conditions.map(c => this.compileCondition(c));
+            return (n) => {
+                for (let i = 0; i < funcs.length; i++) {
+                    if (funcs[i](n)) return true;
+                }
+                return false;
+            };
+        }
+
+        let getLeft = (node) => {
+            if (cond.type === "VAR") return node[cond.left];
+            if (cond.type === "ENV") {
+                if (cond.left === "light" && typeof getLightAt === 'function') return getLightAt(node.x, node.y);
+                // add water later
+                return 0;
+            }
+            if (cond.type === "SIGNAL") return node.receivedSignals[cond.left];
+            return 0;
+        };
+
+        let getRight = (node) => {
+            if (typeof cond.right === 'number') return cond.right;
+            if (typeof cond.right === 'object') {
+                if (cond.right.type === "VAR") return node[cond.right.left];
+                if (cond.right.type === "SIGNAL") return node.receivedSignals[cond.right.left];
+                if (cond.right.type === "ENV") {
+                    if (cond.right.left === "light" && typeof getLightAt === 'function') return getLightAt(node.x, node.y);
+                    return 0;
+                }
+            }
+            return 0;
+        };
+
+        if (cond.op === "GT") return (n) => getLeft(n) > getRight(n);
+        if (cond.op === "LT") return (n) => getLeft(n) < getRight(n);
+        if (cond.op === "EQ") return (n) => getLeft(n) === getRight(n);
+        
+        return (n) => false;
+    }
+
+    compileAction(act) {
+        if (act.type === "DIE") {
+            return (n) => { n.alive = false; };
+        }
+        if (act.type === "GROW_MERISTEM") {
+            return (n) => {
+                // Determine cost - 20% of max capacity
+                let sugarCost = n.getSizeCap() * 0.2; 
+                let waterCost = n.getSizeCap() * 0.2;
+                
+                if (n.sugar >= sugarCost && n.water >= waterCost) {
+                    // Do NOT deduct yet! We only deduct if it actually finds an empty slot and spawns successfully.
+                    n.wantsToGrow = true;
+                    n.growBias = act.bias;
+                    n.growSugarCost = sugarCost;
+                    n.growWaterCost = waterCost;
+                }
+            };
+        }
+        if (act.type === "ADJUST_PROPERTY") {
+            return (n) => {
+                let cost = 1.0;
+                if (n.sugar >= cost) {
+                    n.sugar -= cost;
+                    n[act.prop + "Mod"] = (n[act.prop + "Mod"] || 0) + act.amount;
+                }
+            };
+        }
+        return (n) => {};
     }
 }

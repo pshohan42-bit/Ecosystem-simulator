@@ -1,0 +1,14 @@
+How is GROW_MERISTEM connected to the Slot Firing Order? normally it will grow to
+ the next available empty spot. the ordering is in the genome. but genome has 
+ command in certain case it can fire a specific slot.
+
+Rule Format (DSL vs. Objects): Should we write the genome rules as raw strings 
+(e.g., "IF own.sugar > 0.5 THEN SHIFT_ALLOCATION(root, 0.1)") that we parse into
+ a syntax tree, OR should we build them as JavaScript objects/functions (e.g., 
+ { conditions: [(n) => n.sugar > 0.5], actions: [(n) => n.shiftAlloc('root', 0.1)] })? 
+ Object-based is much faster to execute per-tick and easier to mutate later, while 
+ strings are easier to read and save/load.
+Action Resolution: When an action like SHIFT_ALLOCATION or GROW_MERISTEM fires, 
+should it take effect immediately during that node's tick, or should we queue them 
+up and apply them at the very end of the global tick to prevent execution-order 
+bias between different nodes?

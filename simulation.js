@@ -353,25 +353,103 @@ function updateSimulation() {
     // ── STEP 5: Update connectors (canalization + decay) (Phase 2) ──────────
     updateConnectors();
 
+    // ── STEP 5.5: Physics (Verlet Integration) ───────────────────────────────
+    computePhysics();
+
     // ── STEP 6: Size growth ─────────────────────────────────────────────────
     for (let i = 0; i < nodes.length; i++) {
         let n = nodes[i];
         if (!n.alive) continue;
 
-        if (n.sugar > 0 && n.water > 0 && n.size < n.genome.sizeCap) {
+        if (n.sugar > 0 && n.water > 0 && n.size < n.getSizeCap()) {
             let growAmount = n.genome.growthRate * min(n.sugar, n.water);
             let sugarCost = growAmount * n.genome.growthSugarCost;
             let waterCost = growAmount * n.genome.growthWaterCost;
 
             if (n.sugar >= sugarCost && n.water >= waterCost) {
-                n.size = min(n.genome.sizeCap, n.size + growAmount);
+                n.size = min(n.getSizeCap(), n.size + growAmount);
                 n.sugar -= sugarCost;
                 n.water -= waterCost;
             }
         }
     }
 
-    // ── STEP 7: Death checks (Phase 2) ──────────────────────────────────────
+    // ── STEP 7: Genome Rule Execution (Phase 3) ─────────────────────────────
+    for (let i = 0; i < nodes.length; i++) {
+        let n = nodes[i];
+        if (!n.alive) continue;
+        
+        // Reset per-tick flags
+        n.wantsToGrow = false;
+        n.growBias = null;
+        
+        // Execute fast compiled functions
+        if (n.genome.compiledRules) {
+            for (let rule of n.genome.compiledRules) {
+                if (rule.check(n)) {
+                    rule.execute(n);
+                }
+            }
+        }
+    }
+
+    // ── STEP 8: Meristem Growth (Phase 3) ───────────────────────────────────
+    // We do this in a separate loop so we don't accidentally evaluate newly spawned nodes 
+    // in the same tick they were born, preventing infinite spawn loops.
+    let numCurrentNodes = nodes.length;
+    for (let i = 0; i < numCurrentNodes; i++) {
+        let n = nodes[i];
+        if (!n.alive) continue;
+        
+        if (n.wantsToGrow && n.size >= n.getSizeCap() * n.genome.sizeMaturityThreshold) {
+            // Find next available slot
+            let totalSlots = Math.floor(Math.PI * 2 / n.slotIntervalAngle);
+            
+            for (let offset = 1; offset <= totalSlots / 2; offset++) {
+                let checkSlots = [
+                    (n.parentSlotIndex + offset) % totalSlots,
+                    (n.parentSlotIndex - offset + totalSlots) % totalSlots
+                ];
+                
+                let foundSlot = false;
+                for (let s of checkSlots) {
+                    if (!n.occupiedSlots[s]) {
+                        // Slot available! Spawn child.
+                        let slotAngle = s * n.slotIntervalAngle;
+                        // Child base angle is absolute rotation from parent's rotation
+                        let absoluteAngle = n.baseAngle + slotAngle;
+                        
+                        let spawnDist = n.size + 2.0;
+                        let cx = n.x + Math.cos(absoluteAngle) * spawnDist;
+                        let cy = n.y + Math.sin(absoluteAngle) * spawnDist;
+                        
+                        // Pass bias from rule, otherwise fallback to genome default
+                        let bias = n.growBias || n.genome.startingChildAllocation;
+                        
+                        let child = new Node(cx, cy, n.genome, bias, n, absoluteAngle);
+                        // Endow child with the exact cost paid by parent
+                        n.sugar -= n.growSugarCost;
+                        n.water -= n.growWaterCost;
+                        child.sugar = n.growSugarCost;
+                        child.water = n.growWaterCost;
+
+                        // Child's parent connector points back (-PI)
+                        child.parentSlotIndex = Math.floor(Math.PI / child.slotIntervalAngle) % totalSlots;
+                        
+                        n.occupiedSlots[s] = child;
+                        n.childNodes.push(child);
+                        nodes.push(child);
+                        
+                        foundSlot = true;
+                        break;
+                    }
+                }
+                if (foundSlot) break;
+            }
+        }
+    }
+
+    // ── STEP 9: Death checks (Phase 2) ──────────────────────────────────────
     for (let i = 0; i < nodes.length; i++) {
         let n = nodes[i];
         if (!n.alive) continue;
@@ -393,6 +471,164 @@ function updateSimulation() {
     // Record graph data for the current tick
     if (typeof nodeRecorder !== 'undefined') {
         nodeRecorder.update();
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PHASE 3: PHYSICS (Verlet Integration)
+// ─────────────────────────────────────────────────────────────────────────────
+
+function computePhysics() {
+    let dt = 1.0; 
+    
+    // 1. Integration (update positions)
+    for (let i = 0; i < nodes.length; i++) {
+        let n = nodes[i];
+        if (n.isAnchored) {
+            n.px = n.x;
+            n.py = n.y;
+            continue;
+        }
+
+        let vx = n.x - n.px;
+        let vy = n.y - n.py;
+        
+        // Apply damping (friction)
+        vx *= 0.85; 
+        vy *= 0.85;
+
+        // Apply global gravity (if configured, else 0)
+        let ax = 0;
+        let ay = 0; // Removed gravity
+
+        n.px = n.x;
+        n.py = n.y;
+        
+        n.x += vx + ax * dt * dt;
+        n.y += vy + ay * dt * dt;
+        
+        // Floor boundary
+        if (n.y > WORLD_H - n.size) {
+            n.y = WORLD_H - n.size;
+            n.px = n.x + vx * 0.5; // friction on floor
+        }
+    }
+
+    // 2. Constraints Solver
+    const constraintIterations = 3;
+    for (let iter = 0; iter < constraintIterations; iter++) {
+        
+        // A. Repulsion (Hard Collision)
+        for (let i = 0; i < nodes.length; i++) {
+            let n1 = nodes[i];
+            for (let j = i + 1; j < nodes.length; j++) {
+                let n2 = nodes[j];
+                
+                let dx = n2.x - n1.x;
+                let dy = n2.y - n1.y;
+                let distSq = dx * dx + dy * dy;
+                let minDist = n1.size + n2.size;
+                
+                if (distSq < minDist * minDist && distSq > 0.0001) {
+                    let dist = Math.sqrt(distSq);
+                    let overlap = minDist - dist;
+                    let nx = dx / dist;
+                    let ny = dy / dist;
+                    
+                    let totalMass = n1.size + n2.size;
+                    let m1Ratio = n2.size / totalMass;
+                    let m2Ratio = n1.size / totalMass;
+                    
+                    if (!n1.isAnchored) {
+                        n1.x -= nx * overlap * m1Ratio * 0.5;
+                        n1.y -= ny * overlap * m1Ratio * 0.5;
+                    }
+                    if (!n2.isAnchored) {
+                        n2.x += nx * overlap * m2Ratio * 0.5;
+                        n2.y += ny * overlap * m2Ratio * 0.5;
+                    }
+                }
+            }
+        }
+        
+        // B. Distance Constraints (Connectors)
+        for (let i = 0; i < nodes.length; i++) {
+            let n = nodes[i];
+            if (!n.parentNode || n.isDetached) continue;
+            
+            let p = n.parentNode;
+            let dx = n.x - p.x;
+            let dy = n.y - p.y;
+            let dist = Math.sqrt(dx * dx + dy * dy) || 1;
+            
+            let restLength = n.size + p.size + 2.0; 
+            
+            let diff = (dist - restLength) / dist;
+            let stiffness = 0.5; 
+            
+            let offsetX = dx * diff * stiffness;
+            let offsetY = dy * diff * stiffness;
+            
+            if (!n.isAnchored) {
+                n.x -= offsetX * 0.5;
+                n.y -= offsetY * 0.5;
+            }
+            if (!p.isAnchored) {
+                p.x += offsetX * 0.5;
+                p.y += offsetY * 0.5;
+            }
+            
+            // Connector Breaking
+            if (Math.abs(dist - restLength) > restLength * 1.5) { 
+                n.isDetached = true;
+                // clear slot
+                for (let k in p.occupiedSlots) {
+                    if (p.occupiedSlots[k] === n) delete p.occupiedSlots[k];
+                }
+            }
+        }
+        
+        // C. Angular Constraints
+        for (let i = 0; i < nodes.length; i++) {
+            let p = nodes[i];
+            
+            if (p.parentNode && !p.isDetached) {
+                let dx = p.x - p.parentNode.x;
+                let dy = p.y - p.parentNode.y;
+                let angFromParent = Math.atan2(dy, dx);
+                p.baseAngle = angFromParent - p.parentSlotIndex * p.slotIntervalAngle - Math.PI;
+            }
+            
+            for (let slotIdx in p.occupiedSlots) {
+                let c = p.occupiedSlots[slotIdx];
+                if (!c || c.isDetached) continue;
+                
+                let targetAngle = p.baseAngle + slotIdx * p.slotIntervalAngle;
+                
+                let dx = c.x - p.x;
+                let dy = c.y - p.y;
+                let currentAngle = Math.atan2(dy, dx);
+                
+                let dAng = targetAngle - currentAngle;
+                while (dAng > Math.PI) dAng -= Math.PI * 2;
+                while (dAng < -Math.PI) dAng += Math.PI * 2;
+                
+                let dist = Math.sqrt(dx * dx + dy * dy);
+                let restoreStiffness = 0.15; 
+                
+                let fx = -Math.sin(currentAngle) * dAng * dist * restoreStiffness;
+                let fy = Math.cos(currentAngle) * dAng * dist * restoreStiffness;
+                
+                if (!c.isAnchored) {
+                    c.x += fx;
+                    c.y += fy;
+                }
+                if (!p.isAnchored) {
+                    p.x -= fx;
+                    p.y -= fy;
+                }
+            }
+        }
     }
 }
 
@@ -428,15 +664,18 @@ function spawnTestChain() {
     let genome = new Genome();
 
     // Helper to create and register a node
-    function makeNode(x, y, traits, parent, angle, size, thickness, waterFrac, sugarFrac) {
+    function makeNode(x, y, traits, parent, angle, size, thickness, waterFrac, sugarFrac, slotIdx = null, isAnchored = false) {
         let n = new Node(x, y, genome, traits, parent, angle);
-        n.isAnchored = true;
+        n.isAnchored = isAnchored;
         n.size = size;
         n.water = n.getWaterCapacity() * waterFrac;
         n.sugar = n.getSugarCapacity() * sugarFrac;
         if (parent) {
             n.connector.thickness = thickness;
             parent.childNodes.push(n);
+            if (slotIdx !== null) {
+                parent.occupiedSlots[slotIdx] = n;
+            }
         }
         nodes.push(n);
         return n;
@@ -452,22 +691,22 @@ function spawnTestChain() {
     let hSpread = 70;   // horizontal spread for root/leaf fans
 
     // ── Lower Vascular Hub (center) ─────────────────────────────────────
-    let vascLower = makeNode(cx, cy + 20, vascTraits, null, -Math.PI / 2, 14, 0, 0.5, 0.5);
+    let vascLower = makeNode(cx, cy + 20, vascTraits, null, -Math.PI / 2, 14, 0, 0.5, 0.5, null, false);
 
     // ── 3 Root Nodes (below lower vascular) ─────────────────────────────
     let rootY = cy + 20 + vSpacing;
-    makeNode(cx - hSpread, rootY, rootTraits, vascLower, Math.PI / 2 - 0.4, 16, 3.0, 1.0, 0.2);
-    makeNode(cx, rootY + 15, rootTraits, vascLower, Math.PI / 2, 18, 3.5, 1.0, 0.2);
-    makeNode(cx + hSpread, rootY, rootTraits, vascLower, Math.PI / 2 + 0.4, 16, 3.0, 1.0, 0.2);
+    makeNode(cx - hSpread, rootY, rootTraits, vascLower, Math.PI / 2 - 0.4, 16, 3.0, 1.0, 0.2, 4, true);
+    makeNode(cx, rootY + 15, rootTraits, vascLower, Math.PI / 2, 18, 3.5, 1.0, 0.2, 3, true);
+    makeNode(cx + hSpread, rootY, rootTraits, vascLower, Math.PI / 2 + 0.4, 16, 3.0, 1.0, 0.2, 2, true);
 
     // ── Upper Vascular Hub (above lower vascular) ───────────────────────
-    let vascUpper = makeNode(cx, cy + 20 - vSpacing, vascTraits, vascLower, -Math.PI / 2, 14, 4.0, 0.5, 0.5);
+    let vascUpper = makeNode(cx, cy + 20 - vSpacing, vascTraits, vascLower, -Math.PI / 2, 14, 4.0, 0.5, 0.5, 0, false);
 
     // ── 3 Leaf Nodes (above upper vascular) ─────────────────────────────
     let leafY = cy + 20 - vSpacing * 2;
-    makeNode(cx - hSpread, leafY, leafTraits, vascUpper, -Math.PI / 2 + 0.4, 20, 2.0, 0.5, 0.3);
-    makeNode(cx, leafY - 15, leafTraits, vascUpper, -Math.PI / 2, 22, 2.5, 0.5, 0.3);
-    makeNode(cx + hSpread, leafY, leafTraits, vascUpper, -Math.PI / 2 - 0.4, 20, 2.0, 0.5, 0.3);
+    makeNode(cx - hSpread, leafY, leafTraits, vascUpper, -Math.PI / 2 + 0.4, 20, 2.0, 0.5, 0.3, 5, false);
+    makeNode(cx, leafY - 15, leafTraits, vascUpper, -Math.PI / 2, 22, 2.5, 0.5, 0.3, 0, false);
+    makeNode(cx + hSpread, leafY, leafTraits, vascUpper, -Math.PI / 2 - 0.4, 20, 2.0, 0.5, 0.3, 1, false);
 
     seedNode = vascLower;
     totalNodes = nodes.length;

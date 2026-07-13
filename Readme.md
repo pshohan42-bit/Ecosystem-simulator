@@ -16,11 +16,11 @@ The key innovation: **specialization is not a type you assign; it's an allocatio
 Modeled at the **plant node scale**: the repeating unit where a leaf meets a stem, complete with dormant growth points, pre-formed in miniature and expanding together. One node in the simulation equals one structural module in a real organism.
 
 The node is simultaneously:
-- A physical mass (position, velocity, size)
+- A physical mass (Verlet position tracker `x`, `y`, `px`, `py` for velocity; size)
 - A resource pool (water, sugar)
 - An 8-channel signal emitter and receiver
 - A genome executor
-- A growth center (meristem slots)
+- A growth center with a **radial meristem slot system** (defined by evolvable slot interval angles, slot counts, parent slots, and occupied slot tracking)
 
 **No organism object. No type registry.** What looks like a tree or an animal is a pattern an outside observer names — the simulation never labels it.
 
@@ -56,7 +56,9 @@ These are the equations of the world. The genome tunes the parameters that feed 
 - **Transpiration:** `alloc[fluid_absorption] × local_light × k → water loss` (this IS the upward pull — no separate pump needed)
 - **Water flow:** driven by water potential gradient through connectors, proportional to connector thickness
 - **Sugar flow:** source-to-sink concentration gradient, bidirectional through connectors
-- **Gravity:** downward force on all nodes, creates structural stress
+- **Verlet Physics & Forces**: Nodes dynamically update positions using Verlet integration (damping, friction). Connectors act as both **distance springs** (Hooke's Law: restoring distance to the sum of parent/child size) and **angular springs** (restoring branches to their genome-defined slot angles relative to parent rotation). A directional external force option (e.g. gravity or wind) can be active.
+- **Hard Collision Boundary (Repulsion)**: Nodes have hard physical boundaries. If two nodes overlap, they push each other apart proportional to their sizes (mass proxy).
+- **Structural Snapping**: If a connector is stretched or bent beyond its physical limit (e.g. 150% of rest length), it breaks, causing the branch to sever and clearing the corresponding parent meristem slot.
 - **Diffusion:** signals decay with distance through the connector network
 - **Connector Decay:** in the absence of resource flow, a connector's thickness degrades. If thickness reaches 0, the connector severs and the node detaches.
 
@@ -180,8 +182,7 @@ RESOURCE PARAMETERS:
 
 ALLOCATION PARAMETERS:
   total_allocation_budget
-  allocation_decay_rate
-  starting_child_allocation[8]     ← genome-specified bias given to children at spawn time
+  starting_child_allocation[8]     ← default genome-specified bias given to children at spawn time if not overridden by rule
 
 SIGNAL PARAMETERS (per axis × 8):
   signal_emission_rate[8]
@@ -297,13 +298,6 @@ GROW_CONNECTOR_TO(neighbor)    ← grow an additional lateral connection (deferr
 THICKEN_CONNECTOR              ← accelerate connector thickness growth
 ```
 
-**Allocation shift actions:**
-```
-SHIFT_ALLOCATION(axis, +delta)   ← increase investment in one axis (forces others down proportionally)
-SHIFT_ALLOCATION(axis, -delta)   ← decrease investment
-SET_ALLOCATION_TARGET(axis, value) ← override the decay target for this axis this tick
-```
-
 **Resource actions:**
 ```
 STORE(resource, amount)          ← hold resources in reserve, do not spend on growth
@@ -323,7 +317,6 @@ DETACH                           ← sever root connector, become free node
 ```
 SUPPRESS_GROWTH                  ← block meristem slots from firing this tick
 ACTIVATE_SLOT(slot_index)        ← force-fire a specific slot regardless of conditions
-SET_DECAY_RATE(new_rate)         ← change allocation plasticity in response to conditions
 MUTATE                           ← trigger mutation for any children spawned in the current tick
 ```
 
@@ -349,23 +342,15 @@ Rule 3: IF own.sugar_delta < 0 AND signal[fluid_absorption] < 0.3
         THEN GROW_MERISTEM(bias=[light:0.1, fluid:0.7, ...], direction=DOWN)
 Rule 4: IF own.sugar > 0.8 AND own.size > 0.6
         THEN GROW_MERISTEM(bias=[structural:0.5, transport:0.3, ...], direction=LATERAL)
-Rule 5: IF own.stress > 0.7
-        THEN SHIFT_ALLOCATION(structural_investment, +0.1)
-Rule 6: IF signal[transport_capacity] > 0.6 AND own.allocation[transport] < 0.3
-        THEN SHIFT_ALLOCATION(transport_capacity, +0.15)
 ```
 
 **Leaf-zone genome (light-specialized, sugar-producing):**
 ```
 Rule 1: IF own.sugar < 0.1 THEN DIE
-Rule 2: IF env.light < 0.2 AND own.sugar_delta < 0
-        THEN SHIFT_ALLOCATION(light_response, +0.2)
-Rule 3: IF own.size > 0.7 AND signal[light_response] < 0.5
+Rule 2: IF env.light > 0.6 AND own.size > 0.7 AND signal[light_response] < 0.5
         THEN GROW_MERISTEM(bias=[light:0.8, fluid:0.05, struct:0.05, transport:0.1], direction=LATERAL_UP)
-Rule 4: IF signal[light_response] > 0.7 AND own.slots_remaining == 0
+Rule 3: IF signal[light_response] > 0.7 AND own.slots_remaining == 0
         THEN STORE(sugar, 0.2)           ← no more growth possible, accumulate
-Rule 5: IF own.stress > 0.5
-        THEN SHIFT_ALLOCATION(structural_investment, +0.05)
 ```
 
 **Root-zone genome (water-specialized, anchor-building):**
@@ -375,9 +360,7 @@ Rule 2: IF signal[fluid_absorption] > 0.5 AND own.water > 0.6
         THEN GROW_MERISTEM(bias=[fluid:0.7, struct:0.2, transport:0.1], direction=DOWN)
 Rule 3: IF own.sugar < 0.3 AND own.sugar_delta < 0
         THEN SEND_TO_PARENT(water, 0.1)   ← push water up to sugar-producing nodes
-Rule 4: IF env.water > 0.8
-        THEN SHIFT_ALLOCATION(fluid_absorption, +0.1)
-Rule 5: ANCHOR                            ← root nodes stay anchored
+Rule 4: ANCHOR                            ← root nodes stay anchored
 ```
 
 **Stress-response (structural reinforcement under load):**
@@ -385,9 +368,6 @@ Rule 5: ANCHOR                            ← root nodes stay anchored
 Rule 1: IF own.stress > 0.8 THEN THICKEN_CONNECTOR
 Rule 2: IF own.stress > 0.6 AND signal[structural_investment] < 0.4
         THEN GROW_MERISTEM(bias=[struct:0.7, transport:0.2, fluid:0.1], direction=LATERAL)
-Rule 3: IF own.stress > 0.9 THEN SHIFT_ALLOCATION(structural_investment, +0.2)
-Rule 4: IF own.stress < 0.2 AND own.allocation[structural_investment] > 0.4
-        THEN SHIFT_ALLOCATION(light_response, +0.05)   ← de-invest from structure when safe
 ```
 
 ---
@@ -396,9 +376,12 @@ Rule 4: IF own.stress < 0.2 AND own.allocation[structural_investment] > 0.4
 
 ### What Slots Are
 
-Each node's genome defines a fixed set of **meristem slots** — positional growth points. Slots carry **no type information** — they only define geometry (direction offset relative to parent connector axis, priority order, symmetry).
+Each node's genome defines a set of **meristem slots** — positional growth points. Slots carry **no type information** — they only define geometry.
 
-**Slots are binary:** fire or don't. No graded activation. Complexity from quantity and parameter variation, not from graded primitives.
+### Slot Geometry
+* **Clock Analogy**: The node is represented in 2D like a clock face. The connector leading to the parent node is anchored at a slot index (defaulting to 6 o'clock/index 3, but evolvable). Remaining slots are arranged radially at an evolvable interval angle (e.g. 60° gaps between all adjacent slots, including the parent slot, yielding 6 total slots).
+* **Local Base Angle Cascade**: When a child node attaches to a parent's slot, the child's own base coordinate frame (0° local point) adjusts itself relative to the angle of that incoming parent connector, ensuring that cascading branches maintain correct local relative angles.
+* **Single-Use Allocation**: Slots are binary and single-use. Once a slot fires and grows a child node, it is locked as occupied.
 
 ### Slot Activation
 
@@ -450,6 +433,11 @@ TICK(node):
      emitted_signals[8] = alloc[8] × genome.signal_emission_rate[8]
      (neighbors will read these next tick via step 2)
 
+  5.5 PHYSICS STEP (Verlet Integration & Solver)
+      - Move unanchored nodes based on velocity (x - px, y - py), damping, and environmental forces (wind/gravity).
+      - Solve constraints (overlap repulsion, distance springs to rest length, angular springs to parent slot targets).
+      - Server connectors (isDetached = true) if stretched beyond 150% of rest length.
+
   6. GROW/DECAY CONNECTOR
      total_flow = resource_flow_this_tick
      connector_thickness += k5 × total_flow
@@ -464,18 +452,13 @@ TICK(node):
         size += growth_rate × min(sugar, water)
         deduct growth cost from sugar + water
 
-  8. UPDATE ALLOCATION
-     target_allocation[8] = evaluate genome rules → extract allocation target
-     allocation[8] += (target_allocation - allocation[8]) × genome.allocation_decay_rate
-     renormalize: sum(allocation) = total_allocation_budget
-
-  9. EXECUTE INSTRUCTION RULES (sequential execution, all matches)
+  8. EXECUTE INSTRUCTION RULES (sequential execution, all matches)
      mutate_child_this_tick = false
      for rule in genome.instruction_rules:
         if ALL rule.conditions satisfied (own state + received_signals + env):
            execute rule.action  ← e.g. sets mutate_child_this_tick = true, triggers grow request
 
-  10. CHECK MERISTEM SLOTS (only if node.size >= maturity_threshold)
+  9. CHECK MERISTEM SLOTS (only if node.size >= maturity_threshold)
       if a GROW_MERISTEM action was triggered in step 9:
          for slot in genome.meristem_slots (in priority order):
             if slot.activated: continue
@@ -487,12 +470,12 @@ TICK(node):
             slot.activated = true
             break
 
-  11. CHECK DEATH
+  10. CHECK DEATH
       if sugar ≤ 0 or water ≤ 0 or stress > genome.death_threshold or age > genome.max_age:
          node.alive = false
          resources release to environment / available for absorption by neighbors
 
-  12. AGE
+  11. AGE
       node.age += 1
 ```
 
@@ -613,11 +596,10 @@ With the right parameters, the system should produce:
 5.  Emit 8 signals (proportional to own allocation × emission_rate)
 6.  Grow connector (thicken from flow + canalization; elongate from size growth)
 7.  Grow size (if resources available)
-8.  Update allocation (drift toward target; target from genome rules reading 8-signal vector)
-9.  Execute genome rules (IF/THEN ordered list, sequential execution of all matches, may fire MUTATE and/or GROW_MERISTEM)
-10. Check meristem slots (spawn children if GROW_MERISTEM was called in step 9, applying mutation if MUTATE was also called)
-11. Check death conditions
-12. Age
+8.  Execute genome rules (IF/THEN ordered list, sequential execution of all matches, may fire MUTATE and/or GROW_MERISTEM)
+9.  Check meristem slots (spawn children if GROW_MERISTEM was called in step 8, applying mutation if MUTATE was also called)
+10. Check death conditions
+11. Age
 ```
 
 This procedure runs identically on every living node, every tick. That's the engine.
