@@ -1,134 +1,180 @@
 // node.js
 // ─────────────────────────────────────────────────────────────────────────────
+// The Node class is the basic structural, metabolic, and physical building block
+// of the organism. In this simulation, there are no separate classes for Leaves,
+// Roots, or Stems. Instead, every segment is a Node, and its specific behavior
+// (gathering light, absorbing water, transporting nutrients, or physical structure)
+// is determined by its 8-channel genetic Trait Matrix.
+// ─────────────────────────────────────────────────────────────────────────────
 
-let nextNodeId = 1;
+let nextNodeId = 1; // Global counter to assign a unique incrementing ID to each node
 
 class Node {
+    /**
+     * Creates a new structural/physiological node.
+     * @param {number} x - Initial absolute horizontal position in world coordinates.
+     * @param {number} y - Initial absolute vertical position in world coordinates.
+     * @param {Genome} genome - Reference to the genome defining species-wide rules and constraints.
+     * @param {Array<number>} traitMatrix - Array of 8 normalized floats (summing to 1.0) defining traits:
+     *                                      [Photo, Vascular, Motile, Defense, Storage, Root, Structure, Sensing]
+     * @param {Node|null} parentNode - The parent node this node branched from. Null for the initial seed.
+     * @param {number} directionAngle - The orientation angle (in radians) of this node's parent connector.
+     */
     constructor(x, y, genome, traitMatrix, parentNode = null, directionAngle = 0) {
-        // Identity
+        // === IDENTITY ===
         this.id = nextNodeId++;
-        this.x = x;
-        this.y = y;
-        this.px = x; // Verlet previous x
-        this.py = y; // Verlet previous y
-        this.baseAngle = directionAngle; // Current global rotation
-        
-        this.age = 0;
-        this.alive = true;
-        
-        // Genome & Traits
+        this.x = x; // Current X coordinate in physics engine
+        this.y = y; // Current Y coordinate in physics engine
+
+        // === VERLET INTEGRATION PHYSICS STATE ===
+        // Instead of storing velocity directly (vx, vy), Verlet physics derives
+        // velocity by subtracting the previous frame's coordinates (px, py) from the current.
+        this.px = x; // Previous frame X coordinate
+        this.py = y; // Previous frame Y coordinate
+        this.baseAngle = directionAngle; // Absolute angular orientation of the node relative to parent (radians)
+
+        this.age = 0; // Lifespan counter measured in simulation ticks
+        this.alive = true; // State flag; dead nodes decompose and eventually disappear
+
+        // === GENOME & TRAITS ===
         this.genome = genome;
-        this.traits = traitMatrix; // array of 8 floats, sum=1
-        
-        // Physical State
-        this.size = parentNode ? 2.0 : 12.0; // Children start tiny (2.0), Seed starts at 12
-        this.turgor = 1.0;
-        this.stress = 0.0;
-        
-        // Resources
-        // Seed starts full. Children start completely empty (0) and get endowed by the parent in simulation.js
+        this.traits = traitMatrix; // Immutable birth allocation of metabolic functions
+
+        // === PHYSICAL PHYSIOLOGY ===
+        // Nodes start tiny if they branch from a parent (budding), but the initial seed starts mature.
+        this.size = parentNode ? 2.0 : 12.0;
+        this.turgor = 1.0; // Water pressure fraction (0..1), calculated as water / capacity
+        this.stress = 0.0; // Combined starvation/dehydration metric that leads to death if too high
+
+        // === RESOURCE RESIDUALS ===
+        // Seed starts with a full resource container. Budding children start empty and receive
+        // their initial resources from the parent node during the spawning tick.
         this.water = parentNode ? 0 : this.getWaterCapacity();
         this.sugar = parentNode ? 0 : this.getSugarCapacity();
-        
-        // ── Resource Deltas (Phase 2) ───────────────────────────────────────
-        // Track how resources changed this tick (for genome rules in Phase 3)
-        this.waterDelta = 0;
-        this.sugarDelta = 0;
-        
-        // ── Flow Tracking (Phase 2) ─────────────────────────────────────────
-        // Total resource flow through this node's connector this tick
-        this.connector_waterFlow = 0;  // absolute water moved through connector
-        this.connector_sugarFlow = 0;  // absolute sugar moved through connector
-        
-        // ── Transpiration (Phase 2) ─────────────────────────────────────────
-        this.transpirationLoss = 0;    // water lost to transpiration this tick
-        
-        // ── Death & Decomposition (Phase 2) ─────────────────────────────────
-        this.deathTick = -1;           // tick when this node died (-1 = still alive)
-        this.decompositionProgress = 0; // 0 = freshly dead, 1 = fully decomposed
-        
-        // Signals
-        this.emittedSignals = new Float32Array(8);
-        this.receivedSignals = new Float32Array(8);
-        
-        // Structure
-        this.parentNode = parentNode;
-        this.childNodes = [];
-        this.isAnchored = false;
-        this.isDetached = false;       // true if connector has been severed
-        
-        // ── Meristem Slot System ────────────────────────────────────────────
-        this.slotIntervalAngle = Math.PI / 3; // 60 degrees by default (6 slots)
-        this.parentSlotIndex = 3;             // Default parent slot (6 o'clock = index 3 for 6-slot system)
-        this.occupiedSlots = {};              // Maps slotIndex -> childNode
-        
-        // Phase 3: Rule engine triggers
-        this.wantsToGrow = false;
-        this.growBias = null;
-        this.sizeCapMod = 0;                  // Adjustments from ADJUST_PROPERTY
-        
-        // Connector (PART OF NODE)
+
+        // === PHYSIOLOGICAL TRACKING (For UI, Graphs, and Genome Rules) ===
+        this.waterDelta = 0; // Net water gain/loss during this tick
+        this.sugarDelta = 0; // Net sugar gain/loss during this tick
+        this.connector_waterFlow = 0; // Absolute value of water transferred through this node's connector
+        this.connector_sugarFlow = 0; // Absolute value of sugar transferred through this node's connector
+        this.transpirationLoss = 0;    // Water lost to the atmosphere through transpiration
+        this.deathTick = -1;           // The global tick count when this node died
+        this.decompositionProgress = 0; // Progress bar for structural decay after death (0..1)
+
+        // === NEURAL / CELLULAR SIGNALS ===
+        // 8 distinct channels used for signal propagation throughout the network.
+        this.emittedSignals = new Float32Array(8); // Signals this node is preparing to broadcast
+        this.receivedSignals = new Float32Array(8); // Cumulative signal strengths received from neighbors
+
+        // === STRUCTURAL RELATIONSHIPS ===
+        this.parentNode = parentNode; // Reference to parent (xylem/phloem source/sink)
+        this.childNodes = [];         // List of child branches
+        this.isAnchored = false;      // True if root anchor is fixed in space (Verlet physics cannot move it)
+        this.isDetached = false;       // True if physical connector has snapped or been severed
+
+        // === RADIAL MERISTEM CLOCK GEOMETRY ===
+        // The clock face layout allows branches to emerge at precise intervals.
+        this.slotIntervalAngle = Math.PI / 3; // default: 60 degrees. Yields Math.PI*2 / (PI/3) = 6 slots.
+        this.parentSlotIndex = 3;             // Position pointing back to parent (6 o'clock)
+        this.occupiedSlots = {};              // Maps integer slot index -> child Node reference
+
+        // === GENOME RULE ENGINE STATE ===
+        this.wantsToGrow = false; // Flag set by GROW_MERISTEM rule to request spawning in Step 8
+        this.growBias = null;     // Genome trait allocation parameters to pass to the newborn child
+        this.growTargetSlot = null; // Specific slot index targeted for growth (if set by rule)
+        this.sizeCapMod = 0;      // Local size limit modifier adjusted by the ADJUST_PROPERTY action
+
+        // === CONNECTOR SEGMENT ===
+        // Represents the physical straw (xylem/phloem bridge) connecting this node to its parent.
         this.connector = {
-            directionAngle: directionAngle,
-            length: 0,
-            thickness: 1.0,
-            waterChannel: { flowRate: 0 },
-            sugarChannel: { flowRate: 0 }
+            directionAngle: directionAngle, // Natural rest angle of connection
+            length: 0,                      // Calculated physical length of connector
+            thickness: 1.0,                 // Physical thickness (increases flow capacity & structural strength)
+            waterChannel: { flowRate: 0 },  // Flow metrics (water)
+            sugarChannel: { flowRate: 0 }   // Flow metrics (sugar)
         };
     }
-    
+
+    /**
+     * Calculates the local maximum size limit of this node.
+     * @returns {number} The base genome sizeCap plus any local modifications.
+     */
     getSizeCap() {
         return this.genome.sizeCap + this.sizeCapMod;
     }
 
+    /**
+     * Normalizes the current size to a 0..1 fraction relative to its capacity.
+     */
     get sizeRatio() {
         return this.size / this.getSizeCap();
     }
-    
+
+    /**
+     * Normalizes current sugar storage to a 0..1 fraction.
+     */
     get sugarRatio() {
         let cap = this.getSugarCapacity();
         return cap > 0 ? this.sugar / cap : 0;
     }
 
+    /**
+     * Normalizes current water storage to a 0..1 fraction.
+     */
     get waterRatio() {
         let cap = this.getWaterCapacity();
         return cap > 0 ? this.water / cap : 0;
     }
-    
+
+    /**
+     * Capacity scales directly with physical size. Bigger nodes hold more water.
+     */
     getWaterCapacity() {
         return this.genome.baseWaterCapacity * this.size;
     }
-    
+
+    /**
+     * Capacity scales directly with physical size. Bigger nodes hold more sugar.
+     */
     getSugarCapacity() {
         return this.genome.baseSugarCapacity * this.size;
     }
-    
+
+    /**
+     * Calculates the respiration rate (resource cost) per tick.
+     * Calculated as: Base Cost * Node Size * Trait Weighted Cost
+     */
     getMetabolicRate() {
         let costMultiplier = 0;
-        for(let i=0; i<8; i++) {
+        for (let i = 0; i < 8; i++) {
             costMultiplier += this.traits[i] * this.genome.traitMetabolicCosts[i];
         }
         return this.genome.baseRespirationRate * this.size * costMultiplier;
     }
-    
-    // ── Water Potential (Phase 2) ───────────────────────────────────────────
-    // Ψ = water / waterCapacity — the "fullness fraction"
-    // Water flows from high Ψ to low Ψ
+
+    /**
+     * Water Potential (Ψ) measures the pressure of water in the node.
+     * Normalizes to 0..1. Water flows from high potential to low potential.
+     */
     getWaterPotential() {
         let cap = this.getWaterCapacity();
         return cap > 0 ? this.water / cap : 0;
     }
-    
-    // ── Sugar Potential (Phase 2) ───────────────────────────────────────────
-    // Sugar concentration = sugar / sugarCapacity
-    // Sugar flows from high concentration to low concentration (source → sink)
+
+    /**
+     * Sugar Potential measures concentration. Sugar diffuses from areas of high
+     * concentration (source leaves) to low concentration (sink roots).
+     */
     getSugarPotential() {
         let cap = this.getSugarCapacity();
         return cap > 0 ? this.sugar / cap : 0;
     }
-    
-    // ── Get All Connected Neighbors (Phase 2) ──────────────────────────────
-    // Returns parent + children (all nodes connected via connectors)
+
+    /**
+     * Traverses parent and children to compile a list of active connection bridges.
+     * Used heavily by the physical spring solver and resource flow algorithms.
+     * @returns {Array<Object>} List of neighbors containing the Node reference and Connector bridge.
+     */
     getConnectedNeighbors() {
         let neighbors = [];
         if (this.parentNode && !this.isDetached) {

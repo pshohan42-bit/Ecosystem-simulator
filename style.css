@@ -610,4 +610,115 @@ canvas:active {
     display: none !important;
 }
 
+/* Seed Creator Tab Highlighting */
+.seed-tab-btn {
+    transition: all 0.15s ease;
+}
+.seed-tab-btn:hover {
+    color: var(--text-main) !important;
+    background: rgba(255, 255, 255, 0.02) !important;
+}
+.seed-tab-btn.active {
+    color: var(--accent) !important;
+    border-bottom: 2px solid var(--accent) !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+}
+
+/* Visual Rule Cards */
+.sc-rule-card {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border-glass);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: relative;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.sc-rule-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    padding-bottom: 6px;
+    margin-bottom: 2px;
+}
+
+.sc-rule-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+
+.sc-condition-row, .sc-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.15);
+    padding: 6px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.02);
+}
+
+.sc-rule-card select, 
+.sc-rule-card input[type="text"], 
+.sc-rule-card input[type="number"] {
+    background: #0f172a;
+    border: 1px solid var(--border-glass);
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    font-size: 0.7rem;
+    padding: 3px 6px;
+    border-radius: 4px;
+    outline: none;
+}
+
+.sc-rule-card select:focus, 
+.sc-rule-card input:focus {
+    border-color: var(--accent);
+}
+
+.sc-rule-card select {
+    cursor: pointer;
+}
+
+.sc-delete-btn {
+    background: transparent;
+    border: none;
+    color: #ef4444;
+    cursor: pointer;
+    font-size: 0.7rem;
+    padding: 2px 4px;
+    border-radius: 4px;
+    transition: background 0.15s;
+}
+
+.sc-delete-btn:hover {
+    background: rgba(239, 68, 68, 0.15);
+}
+
+.sc-add-sub-btn {
+    background: rgba(255,255,255,0.03);
+    border: 1px dashed var(--border-glass);
+    color: var(--text-muted);
+    font-size: 0.65rem;
+    padding: 3px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    align-self: flex-start;
+    transition: all 0.15s;
+}
+
+.sc-add-sub-btn:hover {
+    color: var(--text-main);
+    border-color: var(--text-muted);
+    background: rgba(255,255,255,0.06);
+}
+
+
 

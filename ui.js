@@ -45,7 +45,7 @@ const nodeRecorder = {
     maxSamples: 300,         // Rolling buffer size (300 ticks of history)
     samples: [],
     _legendBuilt: false,     // Whether legend has been built for current node
-    
+
     // Which series are visible (togglable via legend)
     seriesVisible: {
         water: true,
@@ -56,31 +56,31 @@ const nodeRecorder = {
         sugarΔ: true,
         transpiration: true,
     },
-    
+
     // Series definitions: key, display name, color, value extractor, normalization range
     seriesDefs: [
-        { key: 'water',         label: 'Water',   color: '#38bdf8', extract: s => s.water,         range: 'capacity' },
-        { key: 'sugar',         label: 'Sugar',   color: '#fbbf24', extract: s => s.sugar,         range: 'capacity' },
-        { key: 'turgor',        label: 'Turgor',  color: '#34d399', extract: s => s.turgor,        range: 'unit' },
-        { key: 'stress',        label: 'Stress',  color: '#ef4444', extract: s => s.stress,        range: 'unit' },
-        { key: 'waterΔ',        label: 'W Δ',     color: '#60a5fa', extract: s => s.waterDelta,    range: 'delta' },
-        { key: 'sugarΔ',        label: 'S Δ',     color: '#fb923c', extract: s => s.sugarDelta,    range: 'delta' },
-        { key: 'transpiration', label: 'Transp',  color: '#a78bfa', extract: s => s.transpiration, range: 'auto' },
+        { key: 'water', label: 'Water', color: '#38bdf8', extract: s => s.water, range: 'capacity' },
+        { key: 'sugar', label: 'Sugar', color: '#fbbf24', extract: s => s.sugar, range: 'capacity' },
+        { key: 'turgor', label: 'Turgor', color: '#34d399', extract: s => s.turgor, range: 'unit' },
+        { key: 'stress', label: 'Stress', color: '#ef4444', extract: s => s.stress, range: 'unit' },
+        { key: 'waterΔ', label: 'W Δ', color: '#60a5fa', extract: s => s.waterDelta, range: 'delta' },
+        { key: 'sugarΔ', label: 'S Δ', color: '#fb923c', extract: s => s.sugarDelta, range: 'delta' },
+        { key: 'transpiration', label: 'Transp', color: '#a78bfa', extract: s => s.transpiration, range: 'auto' },
     ],
-    
+
     clear() {
         this.samples = [];
         this.trackedNodeId = null;
         this._legendBuilt = false;
     },
-    
+
     /**
      * Track node data: only resets when a different node is selected.
      * If selectedNode becomes null, it preserves previous data and stops adding samples.
      */
     update() {
         let currentId = (typeof selectedNode !== 'undefined' && selectedNode) ? selectedNode.id : null;
-        
+
         if (currentId !== null) {
             // Selection changed to a different node — reset
             if (this.trackedNodeId !== null && currentId !== this.trackedNodeId) {
@@ -89,34 +89,34 @@ const nodeRecorder = {
             }
             this.trackedNodeId = currentId;
         }
-        
+
         // No node currently selected — nothing to record right now
         if (currentId === null) return;
-        
+
         // Build legend once per node
         if (!this._legendBuilt) {
             buildGraphLegend();
             this._legendBuilt = true;
         }
-        
+
         // Don't record duplicate ticks (if double-called within same tick)
         if (this.samples.length > 0 && this.samples[this.samples.length - 1].tick === simTickCount) return;
-        
+
         // Find the node
         let node = selectedNode;
         if (!node) return;
-        
+
         this.samples.push({
-            tick:           simTickCount,
-            water:          node.water,
-            sugar:          node.sugar,
-            waterCap:       node.getWaterCapacity(),
-            sugarCap:       node.getSugarCapacity(),
-            turgor:         node.turgor,
-            stress:         node.stress,
-            waterDelta:     node.waterDelta,
-            sugarDelta:     node.sugarDelta,
-            transpiration:  node.transpirationLoss,
+            tick: simTickCount,
+            water: node.water,
+            sugar: node.sugar,
+            waterCap: node.getWaterCapacity(),
+            sugarCap: node.getSugarCapacity(),
+            turgor: node.turgor,
+            stress: node.stress,
+            waterDelta: node.waterDelta,
+            sugarDelta: node.sugarDelta,
+            transpiration: node.transpirationLoss,
         });
     },
 };
@@ -131,7 +131,7 @@ function renderNodeGraph() {
     let legendEl = document.getElementById('graph-legend');
     let infoEl = document.getElementById('graph-info');
     if (!canvas || !legendEl) return;
-    
+
     // Resize canvas to match its CSS displayed size (handles container resizes)
     let rect = canvas.getBoundingClientRect();
     let dpr = window.devicePixelRatio || 1;
@@ -141,17 +141,17 @@ function renderNodeGraph() {
         canvas.width = cssW * dpr;
         canvas.height = cssH * dpr;
     }
-    
+
     let ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // scale for DPI
     let W = cssW;
     let H = cssH;
-    
+
     // Clear
     ctx.clearRect(0, 0, W, H);
-    
+
     let samples = nodeRecorder.samples;
-    
+
     if (samples.length < 2) {
         // Draw empty state
         ctx.fillStyle = 'rgba(100, 116, 139, 0.3)';
@@ -161,23 +161,23 @@ function renderNodeGraph() {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         if (nodeRecorder.trackedNodeId !== null) {
-            ctx.fillText('Collecting data...', W/2, H/2);
+            ctx.fillText('Collecting data...', W / 2, H / 2);
         } else {
-            ctx.fillText('Select a node', W/2, H/2);
+            ctx.fillText('Select a node', W / 2, H / 2);
         }
         if (infoEl) infoEl.innerHTML = '';
         return;
     }
-    
+
     // Background
     ctx.fillStyle = 'rgba(7, 9, 14, 0.85)';
     ctx.fillRect(0, 0, W, H);
-    
+
     // Grid lines
     let padding = { left: 30, right: 8, top: 8, bottom: 16 };
     let plotW = W - padding.left - padding.right;
     let plotH = H - padding.top - padding.bottom;
-    
+
     // Horizontal grid lines at 0, 0.25, 0.5, 0.75, 1.0
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
     ctx.lineWidth = 1;
@@ -188,7 +188,7 @@ function renderNodeGraph() {
         ctx.lineTo(W - padding.right, y);
         ctx.stroke();
     }
-    
+
     // Y-axis labels
     ctx.fillStyle = 'rgba(100, 116, 139, 0.7)';
     ctx.font = '9px JetBrains Mono, monospace';
@@ -198,7 +198,7 @@ function renderNodeGraph() {
         let y = padding.top + plotH * (1 - i / 4);
         ctx.fillText((i * 25) + '%', padding.left - 4, y);
     }
-    
+
     // X-axis: tick labels
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -206,16 +206,16 @@ function renderNodeGraph() {
     let lastTick = samples[samples.length - 1].tick;
     ctx.fillText('t' + firstTick, padding.left, H - padding.bottom + 3);
     ctx.fillText('t' + lastTick, W - padding.right, H - padding.bottom + 3);
-    
+
     // ── Compute normalization ranges ────────────────────────────────────
     // 'unit' series are already 0..1
     // 'capacity' series normalize to the sample's own capacity at that tick
     // 'auto' series normalize to their own min..max
     // 'delta' series are normalized symmetrically around 0 (so 0 delta is exactly at 50% height)
-    
+
     let autoRanges = {};  // key -> { min, max }
     let deltaRanges = {}; // key -> maxAbs
-    
+
     // Compute auto and delta ranges
     for (let def of nodeRecorder.seriesDefs) {
         if (def.range === 'auto') {
@@ -237,7 +237,7 @@ function renderNodeGraph() {
             deltaRanges[def.key] = maxAbs;
         }
     }
-    
+
     /** Normalize a value to 0..1 for plotting */
     function normalize(def, sample) {
         let v = def.extract(sample);
@@ -255,30 +255,30 @@ function renderNodeGraph() {
         let r = autoRanges[def.key];
         return (v - r.min) / (r.max - r.min);
     }
-    
+
     // ── Draw each series ────────────────────────────────────────────────
     let n = samples.length;
-    
+
     for (let def of nodeRecorder.seriesDefs) {
         if (!nodeRecorder.seriesVisible[def.key]) continue;
-        
+
         ctx.strokeStyle = def.color;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        
+
         for (let i = 0; i < n; i++) {
             let x = padding.left + (i / (n - 1)) * plotW;
             let val = normalize(def, samples[i]);
             val = Math.max(0, Math.min(1, val));
             let y = padding.top + plotH * (1 - val);
-            
+
             if (i === 0) ctx.moveTo(x, y);
             else ctx.lineTo(x, y);
         }
-        
+
         ctx.stroke();
     }
-    
+
     // ── Draw a thin "now" line ──────────────────────────────────────────
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
     ctx.lineWidth = 1;
@@ -288,7 +288,7 @@ function renderNodeGraph() {
     ctx.lineTo(W - padding.right, H - padding.bottom);
     ctx.stroke();
     ctx.setLineDash([]);
-    
+
     // ── Hover / latest values in info bar ────────────────────────────────
     let latest = samples[samples.length - 1];
     if (infoEl && latest) {
@@ -307,9 +307,9 @@ function renderNodeGraph() {
 function buildGraphLegend() {
     let legendEl = document.getElementById('graph-legend');
     if (!legendEl) return;
-    
+
     legendEl.innerHTML = '';
-    
+
     for (let def of nodeRecorder.seriesDefs) {
         let item = document.createElement('div');
         item.className = 'graph-legend-item' + (nodeRecorder.seriesVisible[def.key] ? '' : ' disabled');
@@ -329,7 +329,7 @@ function buildGraphLegend() {
 
 function initSidebar() {
     function bindSlider(id, valId, toParam, min, max) {
-        let sl  = document.getElementById(id);
+        let sl = document.getElementById(id);
         let lbl = document.getElementById(valId);
         if (!sl || !lbl) return;
         sl.addEventListener('input', () => {
@@ -354,25 +354,25 @@ function initSidebar() {
     }
 
     // Toggles
-    bindToggle('toggle-water',     'showWater');
+    bindToggle('toggle-water', 'showWater');
     bindToggle('toggle-nutrients', 'showNutrients');
-    bindToggle('toggle-light',     'showLight');
-    bindToggle('toggle-clouds',    'showClouds');
+    bindToggle('toggle-light', 'showLight');
+    bindToggle('toggle-clouds', 'showClouds');
     bindToggle('toggle-field-values', 'showFieldValues');
 
     // Connect sliders to envParams
-    bindSlider('sl-water-regen',     'val-water-regen',     v => envParams.waterRegen     = v, 0, 0.0002);
+    bindSlider('sl-water-regen', 'val-water-regen', v => envParams.waterRegen = v, 0, 0.0002);
     bindSlider('sl-water-intensity', 'val-water-intensity', v => envParams.waterIntensity = v, 0, 1.0);
-    bindSlider('sl-water-scale',     'val-water-scale',     v => { envParams.waterScale = v; initFields(); }, 0.5, 10.0);
-    bindSlider('sl-water-contrast',  'val-water-contrast',  v => { envParams.waterContrast = v; initFields(); }, 0.5, 5.0);
-    
-    bindSlider('sl-nutrient-regen',     'val-nutrient-regen',     v => envParams.nutrientRegen     = v, 0, 0.0002);
+    bindSlider('sl-water-scale', 'val-water-scale', v => { envParams.waterScale = v; initFields(); }, 0.5, 10.0);
+    bindSlider('sl-water-contrast', 'val-water-contrast', v => { envParams.waterContrast = v; initFields(); }, 0.5, 5.0);
+
+    bindSlider('sl-nutrient-regen', 'val-nutrient-regen', v => envParams.nutrientRegen = v, 0, 0.0002);
     bindSlider('sl-nutrient-intensity', 'val-nutrient-intensity', v => envParams.nutrientIntensity = v, 0, 1.0);
-    bindSlider('sl-nutrient-scale',     'val-nutrient-scale',     v => { envParams.nutrientScale = v; initFields(); }, 0.5, 10.0);
-    bindSlider('sl-nutrient-contrast',  'val-nutrient-contrast',  v => { envParams.nutrientContrast = v; initFields(); }, 0.5, 5.0);
-    
-    bindSlider('sl-day-speed', 'val-day-speed', v => envParams.daySpeed     = v, 0, 0.0005);
-    bindSlider('sl-shadow',      'val-shadow',      v => envParams.shadowStrength = v, 0, 1.0);
+    bindSlider('sl-nutrient-scale', 'val-nutrient-scale', v => { envParams.nutrientScale = v; initFields(); }, 0.5, 10.0);
+    bindSlider('sl-nutrient-contrast', 'val-nutrient-contrast', v => { envParams.nutrientContrast = v; initFields(); }, 0.5, 5.0);
+
+    bindSlider('sl-day-speed', 'val-day-speed', v => envParams.daySpeed = v, 0, 0.0005);
+    bindSlider('sl-shadow', 'val-shadow', v => envParams.shadowStrength = v, 0, 1.0);
 
     // Play/Pause button
     let btnPlay = document.getElementById('btn-play-pause');
@@ -385,7 +385,7 @@ function initSidebar() {
             syncSpeedControls();
         });
     }
-    
+
     // Step button
     let btnStep = document.getElementById('btn-step');
     if (btnStep) {
@@ -399,7 +399,7 @@ function initSidebar() {
             syncSpeedControls();
         });
     }
-    
+
     // ── Phase 2: Test Chain Button ──────────────────────────────────────────
     let btnTestChain = document.getElementById('btn-test-chain');
     if (btnTestChain) {
@@ -413,7 +413,7 @@ function initSidebar() {
             camY = height / 2 - (WORLD_H / 2) * camZoom;
         });
     }
-    
+
     // ── Phase 2: Reset Button ───────────────────────────────────────────────
     let btnReset = document.getElementById('btn-reset');
     if (btnReset) {
@@ -424,14 +424,14 @@ function initSidebar() {
             initSimulation();
         });
     }
-    
+
     // ── Floating Window & Top Speed Controls ────────────────────────────────
     let floatWindow = document.getElementById('node-floating-window');
     let floatHeader = document.getElementById('floating-window-header');
     if (floatWindow && floatHeader) {
         makeElementDraggable(floatWindow, floatHeader);
     }
-    
+
     let btnPin = document.getElementById('btn-floating-pin');
     if (btnPin) {
         btnPin.addEventListener('click', () => {
@@ -439,7 +439,7 @@ function initSidebar() {
             btnPin.classList.toggle('active', isInspectorPinned);
         });
     }
-    
+
     let btnClose = document.getElementById('btn-floating-close');
     if (btnClose) {
         btnClose.addEventListener('click', () => {
@@ -449,13 +449,13 @@ function initSidebar() {
             if (floatWindow) floatWindow.classList.add('hidden');
         });
     }
-    
+
     let speedBtns = document.querySelectorAll('.speed-btn');
     speedBtns.forEach(btn => {
         btn.addEventListener('click', () => {
             speedBtns.forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
-            
+
             let val = parseFloat(btn.getAttribute('data-speed'));
             if (val === 0) {
                 simIsPaused = true;
@@ -463,7 +463,7 @@ function initSidebar() {
                 simIsPaused = false;
                 simSpeedMultiplier = val;
             }
-            
+
             // Sync with sidebar Play/Pause button
             if (btnPlay) {
                 btnPlay.innerHTML = simIsPaused ? '▶ Play' : '⏸ Pause';
@@ -478,19 +478,19 @@ function initSidebar() {
     let btnCreate = document.getElementById('btn-tool-create');
     let btnDelete = document.getElementById('btn-tool-delete');
     let creatorPanel = document.getElementById('creator-panel');
-    
+
     function setToolMode(mode) {
         currentToolMode = mode;
-        
+
         // Reset creation state if switching away or to
         creationState = 'idle';
         newlyCreatedNode = null;
-        
+
         // Toggle button states
         if (btnSelect) btnSelect.classList.toggle('btn-active', mode === 'select');
         if (btnCreate) btnCreate.classList.toggle('btn-active', mode === 'create');
         if (btnDelete) btnDelete.classList.toggle('btn-active', mode === 'delete');
-        
+
         // Toggle panel visibility
         if (creatorPanel) {
             if (mode === 'create') {
@@ -500,11 +500,11 @@ function initSidebar() {
             }
         }
     }
-    
+
     if (btnSelect) btnSelect.addEventListener('click', () => setToolMode('select'));
     if (btnCreate) btnCreate.addEventListener('click', () => setToolMode('create'));
     if (btnDelete) btnDelete.addEventListener('click', () => setToolMode('delete'));
-    
+
     // Creator Sliders binding
     function bindCreatorSlider(id, valId, formatDec = 0) {
         let sl = document.getElementById(id);
@@ -514,11 +514,11 @@ function initSidebar() {
             lbl.textContent = nf(parseFloat(sl.value), 1, formatDec);
         });
     }
-    
+
     bindCreatorSlider('sl-c-size', 'val-c-size', 0);
     bindCreatorSlider('sl-c-water', 'val-c-water', 1);
     bindCreatorSlider('sl-c-sugar', 'val-c-sugar', 1);
-    
+
     // Trait Sliders binding
     let traitSliders = document.querySelectorAll('.trait-editor-slider');
     let traitLabels = [
@@ -531,7 +531,7 @@ function initSidebar() {
         document.getElementById('val-t-struct'),
         document.getElementById('val-t-sense')
     ];
-    
+
     traitSliders.forEach(slider => {
         let idx = parseInt(slider.getAttribute('data-idx'));
         let lbl = traitLabels[idx];
@@ -539,7 +539,7 @@ function initSidebar() {
             if (lbl) lbl.textContent = nf(parseFloat(slider.value), 1, 2);
         });
     });
-    
+
     // Preset traits
     function applyPresetTraits(presetArr) {
         traitSliders.forEach(slider => {
@@ -549,7 +549,7 @@ function initSidebar() {
             if (lbl) lbl.textContent = nf(presetArr[idx], 1, 2);
         });
     }
-    
+
     let btnLeafPreset = document.getElementById('btn-preset-leaf');
     if (btnLeafPreset) {
         btnLeafPreset.addEventListener('click', () => {
@@ -586,31 +586,31 @@ function updateInspector() {
     let windowEl = document.getElementById('node-floating-window');
     let contentEl = document.getElementById('node-floating-content');
     if (!windowEl || !contentEl) return;
-    
+
     let n = selectedNode;
-    
+
     // If not selected but pinned, show pinned target
     if (!n && isInspectorPinned && lastSelectedNode) {
         n = lastSelectedNode;
     }
-    
+
     if (n) {
         lastSelectedNode = n;
     }
-    
+
     // Hide if nothing to show
     if (!n) {
         windowEl.classList.add('hidden');
         return;
     }
-    
+
     windowEl.classList.remove('hidden');
-    
+
     let titleEl = document.getElementById('floating-title');
     if (titleEl) {
         titleEl.textContent = `Node #${n.id}`;
     }
-    
+
     let maxTrait = 0;
     let domIdx = 0;
     let traitNames = ['Photo', 'Vascular', 'Motile', 'Defense', 'Storage', 'Root', 'Structure', 'Sensing'];
@@ -620,9 +620,9 @@ function updateInspector() {
             domIdx = i;
         }
     }
-    
+
     let domName = traitNames[domIdx];
-    
+
     let html = `
         <div class="inspector-header" style="margin-top:0; border-top:none; border-bottom:1px dashed rgba(255,255,255,0.06); padding-bottom:6px; margin-bottom:10px;">
             <span class="inspector-badge" style="background: ${n.alive ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255,255,255,0.05)'}; color: ${n.alive ? 'var(--accent)' : 'var(--text-muted)'}">${n.alive ? domName : 'DEAD'}</span>
@@ -663,7 +663,7 @@ function updateInspector() {
             </div>
         </div>
     `;
-    
+
     if (n.alive) {
         html += `
         <div class="flow-section" style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px;">
@@ -682,7 +682,7 @@ function updateInspector() {
                     <span class="metric-value" style="color: ${n.sugarDelta >= 0 ? '#34d399' : '#ef4444'}">${n.sugarDelta >= 0 ? '+' : ''}${nf(n.sugarDelta, 1, 3)}</span>
                 </div>
         `;
-        
+
         if (n.parentNode && !n.isDetached) {
             html += `
                 <div class="metric-card">
@@ -699,7 +699,7 @@ function updateInspector() {
                 </div>
             `;
         }
-        
+
         html += `</div></div>`;
     } else {
         html += `
@@ -722,13 +722,13 @@ function updateInspector() {
         </div>
         `;
     }
-    
+
     html += `
         <div class="traits-section" style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px;">
             <h4 style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Traits Matrix</h4>
             <div class="traits-grid">
     `;
-    
+
     for (let i = 0; i < 8; i++) {
         let val = n.traits[i];
         if (val > 0.01) {
@@ -744,7 +744,7 @@ function updateInspector() {
             `;
         }
     }
-    
+
     html += `</div></div>`;
     contentEl.innerHTML = html;
 }
@@ -753,7 +753,7 @@ function updateHUD() {
     let elFps = document.getElementById('val-fps');
     let elTick = document.getElementById('val-tick');
     let elNodes = document.getElementById('val-nodes');
-    
+
     if (elFps) elFps.innerText = floor(frameRate());
     if (elTick) elTick.innerText = simTickCount;
     if (elNodes) elNodes.innerText = totalNodes;
@@ -763,16 +763,16 @@ function updateHUD() {
     let elDaylight = document.getElementById('val-daylight');
     if (elDayTime && elDaylight) {
         let dl = daylightLevel();
-        let labels = ['Night','Sunrise','Day','Sunset','Night'];
-        let phase  = floor(dayTime * 4.5);
-        let label  = labels[min(phase, 4)];
-        
+        let labels = ['Night', 'Sunrise', 'Day', 'Sunset', 'Night'];
+        let phase = floor(dayTime * 4.5);
+        let label = labels[min(phase, 4)];
+
         elDayTime.innerText = label;
         elDaylight.innerText = nf(dl * 100, 0, 0) + '%';
     }
-    
+
     updateInspector();
-    
+
     // ── Node Graph: render ───────────────────────────────────────────────────
     renderNodeGraph();
 }
