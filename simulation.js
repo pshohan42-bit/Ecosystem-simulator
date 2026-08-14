@@ -26,20 +26,36 @@ function initSimulation() {
     let cy = WORLD_H / 2;
 
     if (typeof Genome !== 'undefined' && typeof Node !== 'undefined') {
-        let defaultGenome = new Genome();
+        let genome = new Genome();
 
-        // --- SEED SPECIFICATION ---
-        // Trait presets representing a sturdy storage bulb.
-        // 40% Storage, 20% Root, 20% Vascular, 10% Photo, 10% Structure.
-        let seedTraits = [0.1, 0.2, 0.0, 0.0, 0.4, 0.2, 0.0, 0.0];
+        // Check if we have a customSeedConfig from the Seed Creator UI
+        let seedTraits, seedSize, waterFrac, sugarFrac;
+        if (typeof customSeedConfig !== 'undefined' && customSeedConfig) {
+            seedTraits = [...customSeedConfig.traits];
+            seedSize = customSeedConfig.size;
+            waterFrac = customSeedConfig.waterFrac;
+            sugarFrac = customSeedConfig.sugarFrac;
+            
+            // Apply custom genome parameters
+            Object.assign(genome, customSeedConfig.genomeParams);
+            genome.compileRules(customSeedConfig.instructionRules);
+        } else {
+            // Fallbacks
+            seedTraits = [0.4, 0.1, 0.0, 0.0, 0.2, 0.3, 0.0, 0.0];
+            seedSize = 12.0;
+            waterFrac = 1.0;
+            sugarFrac = 1.0;
+        }
 
-        // Seed spawned anchored at center, with parent angle pointing directly upwards (0 radians relative displacement)
-        seedNode = new Node(cx, cy, defaultGenome, seedTraits, null, 0);
+        // Seed spawned anchored at center
+        seedNode = new Node(cx, cy, genome, seedTraits, null, 0);
         seedNode.isAnchored = true;
+        seedNode.size = seedSize;
 
-        // Start the seed node with completely filled resource capacity
-        seedNode.water = seedNode.getWaterCapacity();
-        seedNode.sugar = seedNode.getSugarCapacity();
+        // Apply starting resource fractions based on the seed's capacity (which dynamically scales with the custom size)
+        seedNode.water = seedNode.getWaterCapacity() * waterFrac;
+        seedNode.sugar = seedNode.getSugarCapacity() * sugarFrac;
+        
         nodes.push(seedNode);
     }
 
@@ -204,7 +220,7 @@ function updateConnectors() {
         connector.thickness -= n.genome.connectorDecayRate * (1.0 - min(totalFlow, 1.0));
 
         // Clamp to genetic limits
-        connector.thickness = constrain(connector.thickness, 0, n.genome.thicknessCap);
+        connector.thickness = constrain(connector.thickness, 0, n.getConnectorThicknessCap());
 
         // If connector reaches 0 thickness, physically sever the branch
         if (connector.thickness <= 0) {
@@ -341,8 +357,9 @@ function updateSimulation() {
         // Spend resources to grow physical size up to maximum size limit
         if (n.sugar > 0 && n.water > 0 && n.size < n.getSizeCap()) {
             let growAmount = n.genome.growthRate * min(n.sugar, n.water);
-            let sugarCost = growAmount * n.genome.growthSugarCost;
-            let waterCost = growAmount * n.genome.growthWaterCost;
+            let costMultiplier = WorldGenome.getGrowthCostMultiplier(n.size);
+            let sugarCost = growAmount * n.genome.growthSugarCost * costMultiplier;
+            let waterCost = growAmount * n.genome.growthWaterCost * costMultiplier;
 
             if (n.sugar >= sugarCost && n.water >= waterCost) {
                 n.size = min(n.getSizeCap(), n.size + growAmount);
@@ -358,7 +375,8 @@ function updateSimulation() {
         if (!n.alive) continue;
 
         n.wantsToGrow = false;
-        n.growBias = null;
+        // Do NOT clear n.growBias here; if a bud is actively building, 
+        // it needs to remember its requested trait allocation.
 
         if (n.genome.compiledRules) {
             for (let rule of n.genome.compiledRules) {
@@ -378,57 +396,97 @@ function updateSimulation() {
         if (!n.alive) continue;
 
         // Spawn requirements: rule activated growth flag, and size reaches maturity threshold
-        if (n.wantsToGrow && n.size >= n.getSizeCap() * n.genome.sizeMaturityThreshold) {
-            let totalSlots = Math.floor(Math.PI * 2 / n.slotIntervalAngle);
+        let isMature = n.size >= n.getSizeCap() * n.genome.sizeMaturityThreshold;
+        let isBuilding = n.meristemBuildProgress > 0 || n.activeBuildSlot !== undefined;
+        
+        if ((n.wantsToGrow && isMature) || isBuilding) {
+            
+            // If just starting, find a slot first
+            if (n.meristemBuildProgress === 0.0 && n.activeBuildSlot === undefined) {
+                let totalSlots = n.getMeristemSlots();
+                let slotsToCheck = [];
+                if (n.growTargetSlot !== null && n.growTargetSlot !== undefined) {
+                    slotsToCheck = [n.growTargetSlot];
+                } else if (n.genome.slotFiringOrder) {
+                    slotsToCheck = n.genome.slotFiringOrder;
+                } else {
+                    slotsToCheck = [0, 1, 5, 2, 4];
+                }
 
-            // Determine candidate slots to check
-            let slotsToCheck = [];
-            if (n.growTargetSlot !== null && n.growTargetSlot !== undefined) {
-                // Command a specific slot index directly from the genome action rule
-                slotsToCheck = [n.growTargetSlot];
-            } else if (n.genome.slotFiringOrder) {
-                // Fall back to the evolvable/mutable search order defined in the Genome
-                slotsToCheck = n.genome.slotFiringOrder;
-            } else {
-                // Fallback default search list
-                slotsToCheck = [0, 1, 5, 2, 4];
+                for (let s of slotsToCheck) {
+                    if (s >= 0 && s < totalSlots && s !== n.parentSlotIndex && !n.occupiedSlots[s]) {
+                        n.activeBuildSlot = s;
+                        break;
+                    }
+                }
+
+                if (n.activeBuildSlot === undefined) {
+                    // No slot found, abort
+                    n.wantsToGrow = false;
+                    n.growTargetSlot = null;
+                    continue; // skip to next node
+                }
             }
 
-            let foundSlot = false;
-            for (let s of slotsToCheck) {
-                // Ensure target index is within bounds, is not occupied, and is not the parent slot (3/6 o'clock)
-                if (s >= 0 && s < totalSlots && s !== n.parentSlotIndex && !n.occupiedSlots[s]) {
-                    // Spawn child
-                    let slotAngle = s * n.slotIntervalAngle;
-                    let absoluteAngle = n.baseAngle + slotAngle;
+            // Calculate base cost and likelihood
+            let buildCost = WorldGenome.getMeristemBuildCost(n.size);
+            let buildSpeed = WorldGenome.meristemBuildRate * n.getMeristemLikelihood();
+            let tickCost = buildCost * buildSpeed;
 
+            // Only progress if resources are available
+            if (n.sugar >= tickCost && n.water >= tickCost) {
+                n.sugar -= tickCost;
+                n.water -= tickCost;
+                n.meristemBuildProgress += buildSpeed;
+            } else {
+                // Not enough resources to build this tick, progress stalls and decays
+                n.meristemBuildProgress = Math.max(0, n.meristemBuildProgress - 0.01);
+                if (n.meristemBuildProgress === 0) {
+                    n.activeBuildSlot = undefined;
+                    n.growTargetSlot = null;
+                }
+            }
+
+            if (n.meristemBuildProgress >= 1.0) {
+                let s = n.activeBuildSlot;
+                if (s !== undefined && !n.occupiedSlots[s]) { // Final safety check
+                    let slotAngle = s * n.getSlotIntervalAngle();
+                    let absoluteAngle = n.baseAngle + slotAngle;
                     let spawnDist = n.size + 2.0;
                     let cx = n.x + Math.cos(absoluteAngle) * spawnDist;
                     let cy = n.y + Math.sin(absoluteAngle) * spawnDist;
 
-                    let bias = n.growBias || n.genome.startingChildAllocation;
+                    let fallbackBias = [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125];
+                    let bias = n.growBias || n.genome.startingChildAllocation || fallbackBias;
                     let child = new Node(cx, cy, n.genome, bias, n, absoluteAngle);
 
-                    // Parent pays resources, child is endowed with the cost amount
-                    n.sugar -= n.growSugarCost;
-                    n.water -= n.growWaterCost;
-                    child.sugar = n.growSugarCost;
-                    child.water = n.growWaterCost;
+                    // The parent spent resources gradually, child gets small endowment
+                    child.sugar = buildCost * 0.1;
+                    child.water = buildCost * 0.1;
 
                     // Align the child's parent connector pointing directly back to parent
-                    child.parentSlotIndex = Math.floor(Math.PI / child.slotIntervalAngle) % totalSlots;
+                    child.parentSlotIndex = Math.floor(child.getMeristemSlots() / 2);
 
                     n.occupiedSlots[s] = child;
                     n.childNodes.push(child);
                     nodes.push(child);
-
-                    foundSlot = true;
-                    break;
                 }
+                
+                // Clear triggers regardless of success or failure to find slot
+                n.wantsToGrow = false;
+                n.growTargetSlot = null;
+                n.growBias = null;
+                n.meristemBuildProgress = 0.0;
+                n.activeBuildSlot = undefined;
             }
-            // Clear triggers
-            n.wantsToGrow = false;
-            n.growTargetSlot = null;
+        } else {
+            // Did not want to grow or not mature enough, lose progress slowly
+            n.meristemBuildProgress = Math.max(0, n.meristemBuildProgress - 0.01);
+            if (n.meristemBuildProgress === 0) {
+                n.activeBuildSlot = undefined;
+                n.growTargetSlot = null;
+                n.growBias = null;
+            }
         }
     }
 
@@ -545,11 +603,11 @@ function computePhysics() {
             let dy = n.y - p.y;
             let dist = Math.sqrt(dx * dx + dy * dy) || 1;
 
-            // Rest length = parent radius + child radius + spacing offset
-            let restLength = n.size + p.size + 2.0;
+            // Rest length = (parent radius + child radius + spacing offset) * trait multiplier
+            let restLength = (n.size + p.size + 2.0) * n.getConnectorLengthMultiplier();
 
             let diff = (dist - restLength) / dist;
-            let stiffness = 0.5;
+            let stiffness = 0.5 * n.getStructuralRigidity();
 
             let offsetX = dx * diff * stiffness;
             let offsetY = dy * diff * stiffness;
@@ -583,7 +641,7 @@ function computePhysics() {
                 let dx = p.x - p.parentNode.x;
                 let dy = p.y - p.parentNode.y;
                 let angFromParent = Math.atan2(dy, dx);
-                p.baseAngle = angFromParent - p.parentSlotIndex * p.slotIntervalAngle - Math.PI;
+                p.baseAngle = angFromParent - p.parentSlotIndex * p.getSlotIntervalAngle() - Math.PI;
             }
 
             // Apply angular restoration torque to children
@@ -592,7 +650,7 @@ function computePhysics() {
                 if (!c || c.isDetached) continue;
 
                 // Target orientation based on slots and base angle
-                let targetAngle = p.baseAngle + slotIdx * p.slotIntervalAngle;
+                let targetAngle = p.baseAngle + slotIdx * p.getSlotIntervalAngle();
 
                 let dx = c.x - p.x;
                 let dy = c.y - p.y;
@@ -604,7 +662,7 @@ function computePhysics() {
                 while (dAng < -Math.PI) dAng += Math.PI * 2;
 
                 let dist = Math.sqrt(dx * dx + dy * dy);
-                let restoreStiffness = 0.15; // Restoration strength
+                let restoreStiffness = 0.15 * c.getStructuralRigidity(); // Trait-based rigidity
 
                 // Calculate restoration force vectors
                 let fx = -Math.sin(currentAngle) * dAng * dist * restoreStiffness;

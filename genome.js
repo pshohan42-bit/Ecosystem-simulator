@@ -9,18 +9,21 @@
 
 class Genome {
     constructor() {
-        // === PHYSICAL CONSTANTS ===
-        this.sizeCap = 24.0; // Max diameter 48 (covers 4 grid tiles)
+        // === PHYSICAL STRATEGY MATRIX (Trait Weights) ===
+        // Each array corresponds to the 8 traits: 
+        // [Photo, Vascular, Motile, Defense, Storage, Root, Structure, Sensing]
+        this.traitWeights = {
+            sizeCap:            [40.0, 15.0, 15.0, 15.0, 35.0, 15.0, 25.0, 10.0],
+            waterCapacity:      [ 5.0,  5.0,  5.0,  5.0, 50.0, 20.0,  5.0,  5.0], // Specialized by storage/root
+            sugarCapacity:      [ 5.0,  5.0,  5.0,  5.0, 50.0, 20.0,  5.0,  5.0], // Specialized by storage
+            connectorLength:    [ 1.0,  3.0,  1.0,  1.0,  1.0,  2.0,  1.5,  1.0], // Multiplier on node sizes
+            connectorThickness: [ 2.0, 12.0,  2.0,  4.0,  8.0,  8.0, 10.0,  2.0], // Vascular/Struct have thicker limits
+            structuralRigidity: [ 0.2,  0.9,  0.4,  0.8,  0.5,  0.8,  1.0,  0.3], // Physics rigidity
+            meristemSlots:      [ 2.0,  8.0,  4.0,  4.0,  4.0,  6.0,  6.0,  4.0], // Vascular has most
+            metabolicCost:      [ 1.5,  0.5,  2.0,  1.0,  0.2,  0.8,  0.5,  1.0]  // Ongoing respiration
+        };
+
         this.sizeMaturityThreshold = 0.8; // Nodes must reach 80% of sizeCap to spawn children
-
-        // === BASE RESOURCE CAPACITIES ===
-        // Multiplied by node size to determine total node capacity
-        this.baseWaterCapacity = 20.0;
-        this.baseSugarCapacity = 20.0;
-
-        // === CONNECTOR CAPACITIES ===
-        this.thicknessCap = 8.0; // Max connector thickness (determines max flow)
-        this.lengthCap = 30.0;    // Max physical length of a single connector spring
 
         // === FLOW PARAMETERS (Phase 2) ===
         // Hydraulic conductivity: how easily water flows through connectors
@@ -51,19 +54,6 @@ class Genome {
 
         // === METABOLIC BASES ===
         this.baseRespirationRate = 0.002; // Base respiration cost per unit of size per tick
-
-        // Trait metabolic multipliers (weighting cost for each channel)
-        // 0=Photo, 1=Vascular, 2=Motile, 3=Defense, 4=Storage, 5=Root, 6=Structure, 7=Sensing
-        this.traitMetabolicCosts = [
-            1.0,  // Photo (medium)
-            1.5,  // Vascular (high - active transport)
-            3.0,  // Motile (extreme - movement)
-            1.5,  // Defense (high - chemical synthesis)
-            0.2,  // Storage (very low - dormant)
-            1.5,  // Root (high - active pumping)
-            0.4,  // Structure (low - mostly dead wood/lignin)
-            2.0   // Sensing (very high - neural activity)
-        ];
 
         // === RULE ENGINE CONFIGURATION ===
         this.mutationRate = 0.05;   // Probability that a child's rule will mutate at birth
@@ -222,19 +212,11 @@ class Genome {
         // === GROW: SPAWN MERISTEM ===
         if (act.type === "GROW_MERISTEM") {
             return (n) => {
-                // Determine resource costs: 20% of max size cap for sugar/water
-                let sugarCost = n.getSizeCap() * 0.2;
-                let waterCost = n.getSizeCap() * 0.2;
-
-                if (n.sugar >= sugarCost && n.water >= waterCost) {
-                    // Do NOT deduct yet! We only deduct if a free slot is actually
-                    // found in Step 8 (simulation.js) and the child is successfully born.
-                    n.wantsToGrow = true;
-                    n.growBias = act.bias;
-                    n.growSugarCost = sugarCost;
-                    n.growWaterCost = waterCost;
-                    n.growTargetSlot = (act.slot !== undefined) ? act.slot : null;
-                }
+                // Signal intention to grow. The actual cost deduction and spawning 
+                // happens gradually over multiple ticks in simulation.js (Step 8).
+                n.wantsToGrow = true;
+                n.growBias = act.bias;
+                n.growTargetSlot = (act.slot !== undefined) ? act.slot : null;
             };
         }
 

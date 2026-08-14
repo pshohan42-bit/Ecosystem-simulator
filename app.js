@@ -26,6 +26,7 @@ function setup() {
     initRenderer();     // renderer.js: sets up color schemes and graphics buffers
     initSimulation();   // simulation.js: places seed node at center of world
     initSidebar();      // ui.js: binds sidebar sliders, speed buttons, and tabs
+    initSeedCreatorWorkspace(); // seed_creator.js: handles seed creation UI
 }
 
 /**
@@ -38,7 +39,10 @@ function draw() {
     let dt = deltaTime * 0.001; // elapsed frame time in seconds
     
     // environment.js: moves cloud paths, changes wind
-    updateEnvironment(dt);
+    // Speed up day/night cycle and environment proportionally
+    let envDt = dt;
+    if (!simIsPaused) envDt *= simSpeedMultiplier;
+    updateEnvironment(envDt);
     
     // --- MULTI-TICK SPEED SYSTEM ---
     // Runs multiple simulation ticks per frame to speed up plant growth.

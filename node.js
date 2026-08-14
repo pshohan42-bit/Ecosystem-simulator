@@ -79,10 +79,12 @@ class Node {
         this.occupiedSlots = {};              // Maps integer slot index -> child Node reference
 
         // === GENOME RULE ENGINE STATE ===
-        this.wantsToGrow = false; // Flag set by GROW_MERISTEM rule to request spawning in Step 8
+        this.wantsToGrow = false; // Flag set by GROW_MERISTEM rule to request spawning
         this.growBias = null;     // Genome trait allocation parameters to pass to the newborn child
         this.growTargetSlot = null; // Specific slot index targeted for growth (if set by rule)
         this.sizeCapMod = 0;      // Local size limit modifier adjusted by the ADJUST_PROPERTY action
+        this.meristemBuildProgress = 0.0; // Gradual accumulation for spawning new branch
+        this.activeBuildSlot = undefined; // Slot selected when gradual build starts
 
         // === CONNECTOR SEGMENT ===
         // Represents the physical straw (xylem/phloem bridge) connecting this node to its parent.
@@ -96,11 +98,24 @@ class Node {
     }
 
     /**
-     * Calculates the local maximum size limit of this node.
-     * @returns {number} The base genome sizeCap plus any local modifications.
+     * Performs a mathematical dot-product of the node's local trait profile 
+     * and the provided strategy weight matrix from the Genome (or World).
+     * @param {Array} weightArray An array of 8 multipliers mapping to the 8 traits.
+     * @returns {number} The dynamically calculated property value.
+     */
+    getTraitWeightedValue(weightArray) {
+        let value = 0;
+        for (let i = 0; i < 8; i++) {
+            value += this.traits[i] * weightArray[i];
+        }
+        return value;
+    }
+
+    /**
+     * Calculates the local maximum size limit of this node based on its traits.
      */
     getSizeCap() {
-        return this.genome.sizeCap + this.sizeCapMod;
+        return this.getTraitWeightedValue(this.genome.traitWeights.sizeCap) + this.sizeCapMod;
     }
 
     /**
@@ -130,14 +145,14 @@ class Node {
      * Capacity scales directly with physical size. Bigger nodes hold more water.
      */
     getWaterCapacity() {
-        return this.genome.baseWaterCapacity * this.size;
+        return this.getTraitWeightedValue(this.genome.traitWeights.waterCapacity) * this.size;
     }
 
     /**
      * Capacity scales directly with physical size. Bigger nodes hold more sugar.
      */
     getSugarCapacity() {
-        return this.genome.baseSugarCapacity * this.size;
+        return this.getTraitWeightedValue(this.genome.traitWeights.sugarCapacity) * this.size;
     }
 
     /**
@@ -145,11 +160,44 @@ class Node {
      * Calculated as: Base Cost * Node Size * Trait Weighted Cost
      */
     getMetabolicRate() {
-        let costMultiplier = 0;
-        for (let i = 0; i < 8; i++) {
-            costMultiplier += this.traits[i] * this.genome.traitMetabolicCosts[i];
-        }
+        let costMultiplier = this.getTraitWeightedValue(this.genome.traitWeights.metabolicCost);
         return this.genome.baseRespirationRate * this.size * costMultiplier;
+    }
+
+    getConnectorThicknessCap() {
+        return this.getTraitWeightedValue(this.genome.traitWeights.connectorThickness);
+    }
+
+    getMeristemSlots() {
+        return Math.floor(this.getTraitWeightedValue(this.genome.traitWeights.meristemSlots));
+    }
+
+    // === TRAIT GETTERS FOR RULE EVALUATOR ===
+    get traitPhoto()     { return this.traits[0]; }
+    get traitVascular()  { return this.traits[1]; }
+    get traitMotile()    { return this.traits[2]; }
+    get traitDefense()   { return this.traits[3]; }
+    get traitStorage()   { return this.traits[4]; }
+    get traitRoot()      { return this.traits[5]; }
+    get traitStructure() { return this.traits[6]; }
+    get traitSensing()   { return this.traits[7]; }
+
+    getSlotIntervalAngle() {
+        let slots = this.getMeristemSlots();
+        if (slots <= 0) return Math.PI * 2;
+        return (Math.PI * 2) / slots;
+    }
+
+    getConnectorLengthMultiplier() {
+        return this.getTraitWeightedValue(this.genome.traitWeights.connectorLength);
+    }
+
+    getStructuralRigidity() {
+        return this.getTraitWeightedValue(this.genome.traitWeights.structuralRigidity);
+    }
+
+    getMeristemLikelihood() {
+        return this.getTraitWeightedValue(WorldGenome.meristemLikelihood);
     }
 
     /**

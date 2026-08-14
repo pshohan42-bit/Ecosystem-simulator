@@ -260,6 +260,34 @@ function drawNodes() {
             }
         }
 
+    }
+
+    // ── Meristem Buds at the Front ──────────────────────────────────────────
+    // Draw all active budding progress on top of node bodies
+    for (let n of nodes) {
+        if (n.alive && n.meristemBuildProgress > 0 && n.activeBuildSlot !== undefined) {
+            let slotAngle = n.activeBuildSlot * n.getSlotIntervalAngle();
+            let absoluteAngle = n.baseAngle + slotAngle;
+            let visualSize = n.size * lerp(0.7, 1.0, n.turgor);
+            let distFromCenter = visualSize + (n.meristemBuildProgress * 2.0 / camZoom);
+            let budX = n.x + cos(absoluteAngle) * distFromCenter;
+            let budY = n.y + sin(absoluteAngle) * distFromCenter;
+            let budSize = visualSize * 0.05 * n.meristemBuildProgress;
+
+            fill(180, 230, 80, 220); // Bright bud color
+            stroke(100, 180, 50, 200);
+            strokeWeight(1 / camZoom);
+            circle(budX, budY, budSize * 2);
+        }
+    }
+
+    // ── Selection & Debug Overlays ──────────────────────────────────────────
+    // Draw selection outlines and debug info labels on top of everything
+    for (let n of nodes) {
+        let visualSize = n.alive ? 
+            n.size * lerp(0.7, 1.0, n.turgor) : 
+            n.size * lerp(1.0, 0.4, n.decompositionProgress);
+
         // Selection highlight
         if (typeof selectedNode !== 'undefined' && selectedNode === n) {
             stroke(255);
@@ -269,7 +297,7 @@ function drawNodes() {
         }
 
         // Debug text on zoom
-        if (camZoom > 1.2) {
+        if (n.alive && camZoom > 1.2) {
             fill(255, 255, 255, 180);
             noStroke();
             textSize(10 / camZoom);

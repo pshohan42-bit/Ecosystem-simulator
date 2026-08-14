@@ -701,6 +701,36 @@ function updateInspector() {
         }
 
         html += `</div></div>`;
+
+        // ── Meristemic Growth Section ──
+        let meristemStatusText = "None";
+        let progressPercent = "0%";
+        let hasActiveGrowth = n.meristemBuildProgress > 0 && n.activeBuildSlot !== undefined;
+        if (hasActiveGrowth) {
+            meristemStatusText = `Slot #${n.activeBuildSlot}`;
+            progressPercent = `${nf(n.meristemBuildProgress * 100, 1, 0)}%`;
+        }
+
+        html += `
+        <div class="meristem-section" style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px;">
+            <h4 style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Meristemic Growth</h4>
+            <div class="inspector-metrics">
+                <div class="metric-card">
+                    <span class="metric-label">Active Bud</span>
+                    <span class="metric-value" style="color: ${hasActiveGrowth ? 'var(--accent)' : 'var(--text-muted)'}">${meristemStatusText}</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-label">Build Progress</span>
+                    <span class="metric-value" style="color: ${hasActiveGrowth ? 'var(--green)' : 'var(--text-muted)'}">${progressPercent}</span>
+                </div>
+            </div>
+            ${hasActiveGrowth ? `
+            <div style="margin-top:6px; background: rgba(255,255,255,0.03); border-radius: 4px; height: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05);">
+                <div style="background: var(--green); width: ${n.meristemBuildProgress * 100}%; height: 100%; transition: width 0.1s ease-out;"></div>
+            </div>
+            ` : ''}
+        </div>
+        `;
     } else {
         html += `
         <div class="flow-section" style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px;">
