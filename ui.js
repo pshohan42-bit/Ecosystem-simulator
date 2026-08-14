@@ -359,6 +359,14 @@ function initSidebar() {
     bindToggle('toggle-light', 'showLight');
     bindToggle('toggle-clouds', 'showClouds');
     bindToggle('toggle-field-values', 'showFieldValues');
+    bindToggle('toggle-signals', 'showSignals');
+
+    let selSignalChannel = document.getElementById('select-signal-channel');
+    if (selSignalChannel) {
+        selSignalChannel.addEventListener('change', () => {
+            envParams.signalChannel = selSignalChannel.value;
+        });
+    }
 
     // Connect sliders to envParams
     bindSlider('sl-water-regen', 'val-water-regen', v => envParams.waterRegen = v, 0, 0.0002);
@@ -562,10 +570,10 @@ function initSidebar() {
             applyPresetTraits([0.05, 0.05, 0.0, 0.0, 0.1, 0.70, 0.1, 0.0]);
         });
     }
-    let btnVascPreset = document.getElementById('btn-preset-vasc');
-    if (btnVascPreset) {
-        btnVascPreset.addEventListener('click', () => {
-            applyPresetTraits([0.05, 0.55, 0.0, 0.0, 0.1, 0.00, 0.25, 0.0]);
+    let btnBranchPreset = document.getElementById('btn-preset-branch') || document.getElementById('btn-preset-vasc');
+    if (btnBranchPreset) {
+        btnBranchPreset.addEventListener('click', () => {
+            applyPresetTraits([0.05, 0.70, 0.0, 0.0, 0.10, 0.05, 0.05, 0.05]);
         });
     }
 }
@@ -613,7 +621,7 @@ function updateInspector() {
 
     let maxTrait = 0;
     let domIdx = 0;
-    let traitNames = ['Photo', 'Vascular', 'Motile', 'Defense', 'Storage', 'Root', 'Structure', 'Sensing'];
+    let traitNames = ['Photo', 'Branch', 'Motile', 'Defense', 'Storage', 'Root', 'Seed', 'Sensing'];
     for (let i = 0; i < 8; i++) {
         if (n.traits[i] > maxTrait) {
             maxTrait = n.traits[i];
@@ -776,6 +784,46 @@ function updateInspector() {
     }
 
     html += `</div></div>`;
+
+    // ── 8-Signal Received Matrix ──
+    if (n.alive && n.receivedSignals) {
+        let hasSignals = false;
+        for (let i = 0; i < 8; i++) {
+            if (n.receivedSignals[i] > 0.005) { hasSignals = true; break; }
+        }
+
+        html += `
+            <div class="signals-section" style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+                    <h4 style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); margin:0;">Signals (Received)</h4>
+                    <span style="font-size:0.65rem; color:var(--text-muted);">From Network</span>
+                </div>
+                <div class="traits-grid">
+        `;
+
+        if (hasSignals) {
+            for (let i = 0; i < 8; i++) {
+                let sVal = n.receivedSignals[i];
+                if (sVal > 0.005) {
+                    let tc = (typeof SIGNAL_COLORS !== 'undefined') ? SIGNAL_COLORS[i] : TRAIT_COLORS[i];
+                    html += `
+                        <div class="trait-row">
+                            <span class="trait-label" style="width: 70px;">${traitNames[i]}</span>
+                            <div class="trait-bar-container">
+                                <div class="trait-bar" style="width: ${Math.min(100, sVal * 100)}%; background: rgb(${tc[0]}, ${tc[1]}, ${tc[2]}); box-shadow: 0 0 6px rgba(${tc[0]}, ${tc[1]}, ${tc[2]}, 0.4);"></div>
+                            </div>
+                            <span class="trait-val" style="width: 30px;">${nf(sVal, 1, 2)}</span>
+                        </div>
+                    `;
+                }
+            }
+        } else {
+            html += `<div style="font-size:0.7rem; color:var(--text-muted); padding:4px 0; font-style:italic;">No signals received yet</div>`;
+        }
+
+        html += `</div></div>`;
+    }
+
     contentEl.innerHTML = html;
 }
 

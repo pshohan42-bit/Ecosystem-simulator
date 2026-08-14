@@ -624,6 +624,41 @@ canvas:active {
     background: rgba(255, 255, 255, 0.04) !important;
 }
 
+/* Universal Matrix Table and Inputs */
+.univ-matrix-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.65rem;
+}
+.univ-matrix-table th {
+    padding: 4px 2px;
+    font-weight: 700;
+    text-align: center;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.univ-matrix-table td {
+    padding: 3px 2px;
+    text-align: center;
+}
+.univ-cell-input {
+    width: 40px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    padding: 2px 2px;
+    color: var(--text-main);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    text-align: center;
+    transition: all 0.15s ease;
+}
+.univ-cell-input:focus {
+    border-color: var(--accent) !important;
+    background: rgba(0, 0, 0, 0.7) !important;
+    outline: none !important;
+    box-shadow: 0 0 6px var(--accent-glow) !important;
+}
+
 /* Visual Rule Cards */
 .sc-rule-card {
     background: rgba(255, 255, 255, 0.02);
@@ -719,6 +754,341 @@ canvas:active {
     border-color: var(--text-muted);
     background: rgba(255,255,255,0.06);
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   SEED BOOK & SPECIES LIBRARY STYLING
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.seed-book-header {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.seed-active-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: var(--radius-md);
+    padding: 8px 12px;
+    font-size: 0.72rem;
+    color: var(--text-main);
+}
+
+.seed-active-name {
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.seed-book-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.seed-search-input {
+    flex: 1;
+    min-width: 150px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid var(--border-glass);
+    border-radius: var(--radius-md);
+    padding: 6px 10px;
+    font-size: 0.72rem;
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    outline: none;
+    transition: border-color 0.15s;
+}
+
+.seed-search-input:focus {
+    border-color: var(--accent);
+}
+
+.seed-filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.seed-filter-pill {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-glass);
+    color: var(--text-muted);
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: var(--font-sans);
+}
+
+.seed-filter-pill:hover {
+    color: var(--text-main);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.seed-filter-pill.active {
+    background: var(--accent);
+    color: #07090e;
+    border-color: var(--accent);
+    box-shadow: 0 0 6px var(--accent-glow);
+}
+
+.seed-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 12px;
+    max-height: 400px;
+    overflow-y: auto;
+    padding-right: 4px;
+    margin-top: 8px;
+}
+
+.seed-card-grid::-webkit-scrollbar {
+    width: 4px;
+}
+.seed-card-grid::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 2px;
+}
+
+.seed-card {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border-glass);
+    border-radius: var(--radius-md);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+}
+
+.seed-card:hover {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.15);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+}
+
+.seed-card.active-seed {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.04);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.15);
+}
+
+.seed-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.seed-card-icon-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.seed-card-icon {
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.seed-card-name {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.2;
+}
+
+.seed-badge {
+    font-size: 0.58rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-muted);
+    border: 1px solid var(--border-glass);
+    white-space: nowrap;
+}
+
+.seed-badge.custom {
+    background: rgba(168, 85, 247, 0.15);
+    color: #c084fc;
+    border-color: rgba(168, 85, 247, 0.3);
+}
+
+.seed-card-desc {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 26px;
+}
+
+/* Multi-segment trait bar */
+.seed-mini-trait-bar {
+    display: flex;
+    height: 5px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    margin: 2px 0;
+}
+
+.seed-trait-slice {
+    height: 100%;
+}
+
+.seed-card-stats {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.62rem;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    border-top: 1px dashed rgba(255, 255, 255, 0.04);
+    padding-top: 4px;
+}
+
+.seed-card-actions {
+    display: flex;
+    gap: 4px;
+    margin-top: 2px;
+}
+
+.seed-action-btn {
+    flex: 1;
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 4px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border-glass);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-main);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: var(--font-sans);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+}
+
+.seed-action-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+}
+
+.seed-action-btn.primary {
+    background: var(--green);
+    color: #07090e;
+    border-color: var(--green);
+    font-weight: 700;
+}
+
+.seed-action-btn.primary:hover {
+    background: #34d399;
+}
+
+.seed-action-btn.active-indicator {
+    background: rgba(56, 189, 248, 0.15);
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+.seed-action-btn.danger {
+    color: #ef4444;
+    padding: 4px 6px;
+    flex: 0 0 auto;
+}
+
+.seed-action-btn.danger:hover {
+    background: rgba(239, 68, 68, 0.2);
+}
+
+/* Modal Dialog for saving custom seed */
+.seed-modal-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.seed-modal-box {
+    background: #0f172a;
+    border: 1px solid var(--border-glass);
+    border-radius: var(--radius-lg);
+    width: 360px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+}
+
+.seed-modal-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.seed-modal-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.seed-modal-field label {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+
+.seed-modal-field input, .seed-modal-field textarea, .seed-modal-field select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border-glass);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: var(--text-main);
+    font-size: 0.75rem;
+    font-family: var(--font-sans);
+    outline: none;
+}
+
+.seed-modal-field input:focus, .seed-modal-field textarea:focus {
+    border-color: var(--accent);
+}
+
+.seed-modal-buttons {
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+}
+
 
 
 

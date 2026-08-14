@@ -1,123 +1,891 @@
 // seed_creator.js
 // ─────────────────────────────────────────────────────────────────────────────
-// Handles the Seed Creator Workspace UI logic
+// SEED BOOK & SPECIES WORKSPACE
+//
+// Manages the preset Species Library (Seed Book), Universal Physical Constants,
+// customizable species blueprints, and the real-time two-way Final Gene JSON editor.
 // ─────────────────────────────────────────────────────────────────────────────
 
-let customSeedConfig = null;
-
-function initSeedCreatorWorkspace() {
-    let defaultG = new Genome();
-    customSeedConfig = {
+/**
+ * Default Seed Species Presets written by AI agent.
+ * Each species embodies a distinct morphological, metabolic, and ecological strategy.
+ * 8 Traits: [0: Photo, 1: Branch, 2: Motile, 3: Defense, 4: Storage, 5: Root, 6: Seed, 7: Sensing]
+ * Universal physics rules (traitWeights) are defined in WorldGenome.
+ */
+const DEFAULT_SEED_BOOK = [
+    {
+        id: "seed1",
+        name: "Seed-1 (Pioneer Seed)",
+        icon: "🌰",
+        category: "Pioneer",
+        author: "User",
+        description: "Small pioneer seed with 50% Seed trait allocation. Engineered with minimal photosynthetic maintenance (10% Photo), deep anchoring (5% Root), starch/fluid reserve (35% Storage), and signal-coordinated embryonic germination.",
+        size: 6.0,
+        waterFrac: 1.0,
+        sugarFrac: 1.0,
+        traits: [0.10, 0.0, 0.0, 0.0, 0.35, 0.05, 0.50, 0.0], // Photo: 0.10, Branch: 0, Mot: 0, Def: 0, Storage: 0.35, Root: 0.05, Seed: 0.50, Sense: 0
+        genomeParams: {
+            sizeMaturityThreshold: 0.30,
+            hydraulicConductivity: 1.0,
+            sugarConductivity: 0.6,
+            transpirationRate: 0.003,
+            canalizationRate: 0.03,
+            connectorDecayRate: 0.0008,
+            signalEmissionRate: [1.0, 1.0, 1.0, 1.0, 1.0, 1.2, 1.2, 1.0],
+            signalDecayRate: [0.015, 0.015, 0.015, 0.015, 0.010, 0.012, 0.012, 0.015],
+            signalRange: [250, 250, 250, 250, 300, 280, 300, 250],
+            slotFiringOrder: [0, 2, 1, 5, 4]
+        },
+        instructionRules: [
+            // Rule 1: If seed on branch matures in size (sizeRatio > 0.65) and 1/3 reservoirs filled (sugarRatio > 0.33, waterRatio > 0.33) -> DETACH
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 1 },
+                    { op: "GT", type: "VAR", left: "sizeRatio", right: 0.65 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.33 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.33 }
+                ],
+                actions: [
+                    { type: "DETACH" }
+                ]
+            },
+            // Rule 2: If free seed, and no root signal -> create root meristem
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "LT", type: "SIGNAL", left: "root", right: 0.10 }
+                ],
+                actions: [
+                    { type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] }
+                ]
+            },
+            // Rule 3: If free seed, and no leaf signal -> create leaf meristem
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "LT", type: "SIGNAL", left: "photo", right: 0.10 }
+                ],
+                actions: [
+                    { type: "GROW_MERISTEM", slot: 0, bias: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }
+                ]
+            },
+            // Rule 4: If free seed, root & leaf signals present and resources adequate -> produce branch meristem
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "GT", type: "SIGNAL", left: "root", right: 0.15 },
+                    { op: "GT", type: "SIGNAL", left: "photo", right: 0.15 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.50 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.50 }
+                ],
+                actions: [
+                    { type: "GROW_MERISTEM", slot: 1, bias: [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }
+                ]
+            },
+            // Rule 5: If branch, leaf signal is small and sugar going down -> create leaf
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.40 },
+                    { op: "LT", type: "SIGNAL", left: "photo", right: 0.25 },
+                    { op: "LT", type: "VAR", left: "sugarRatio", right: 0.50 }
+                ],
+                actions: [
+                    { type: "GROW_MERISTEM", slot: 0, bias: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }
+                ]
+            },
+            // Rule 6: If branch, root signal is low and water going down -> create root
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.40 },
+                    { op: "LT", type: "SIGNAL", left: "root", right: 0.25 },
+                    { op: "LT", type: "VAR", left: "waterRatio", right: 0.50 }
+                ],
+                actions: [
+                    { type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] }
+                ]
+            },
+            // Rule 7: If branch, resources are adequate and increasing -> create seed
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.65 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.65 }
+                ],
+                actions: [
+                    { type: "GROW_MERISTEM", slot: 4, bias: [0.10, 0.0, 0.0, 0.0, 0.35, 0.05, 0.50, 0.0] }
+                ]
+            },
+            // Rule 8: If root, water level going down and environment water low -> create root
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitRoot", right: 0.40 },
+                    { op: "LT", type: "VAR", left: "waterRatio", right: 0.40 }
+                ],
+                actions: [
+                    { type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] }
+                ]
+            }
+        ]
+    },
+    {
+        id: "canopy_sun_seeker",
+        name: "Canopy Sun-Seeker",
+        icon: "🌳",
+        category: "Tree",
+        author: "Antigravity AI",
+        description: "Arboreal pioneer built for vertical light competition. Develops reinforced Branch structural trunks that branch into broad solar-harvesting leaf canopies and deep anchor roots.",
+        size: 14,
+        waterFrac: 1.0,
+        sugarFrac: 1.0,
+        traits: [0.45, 0.25, 0.0, 0.0, 0.05, 0.15, 0.10, 0.0], // Photo, Branch, Mot, Def, Stor, Root, Seed, Sense
+        genomeParams: {
+            sizeMaturityThreshold: 0.75,
+            hydraulicConductivity: 1.0,
+            sugarConductivity: 0.7,
+            transpirationRate: 0.007,
+            canalizationRate: 0.035,
+            connectorDecayRate: 0.0008,
+            signalEmissionRate: [1.2, 1.0, 1.0, 1.0, 1.0, 1.2, 1.0, 1.0],
+            signalDecayRate: [0.012, 0.015, 0.015, 0.015, 0.015, 0.012, 0.015, 0.015],
+            signalRange: [300, 250, 250, 250, 250, 300, 250, 250],
+            slotFiringOrder: [0, 1, 5, 2, 4]
+        },
+        instructionRules: [
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.75 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.70 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 0, bias: [0.05, 0.80, 0.0, 0.0, 0.05, 0.0, 0.10, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "ENV", left: "light", right: 0.65 },
+                    { op: "LT", type: "VAR", left: "sugarRatio", right: 0.60 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.35 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", bias: [0.85, 0.05, 0.0, 0.0, 0.05, 0.0, 0.05, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "LT", type: "VAR", left: "waterRatio", right: 0.45 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.25 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.05, 0.0, 0.0, 0.10, 0.80, 0.05, 0.0] }]
+            }
+        ]
+    },
+    {
+        id: "desert_xerophyte",
+        name: "Deep-Taproot Xerophyte",
+        icon: "🌵",
+        category: "Arid",
+        author: "Antigravity AI",
+        description: "Drought and heat specialist. Minimizes moisture loss with waxy cuticles while penetrating deeply into subterranean groundwater reservoirs with Branching anchor stems.",
+        size: 16,
+        waterFrac: 1.0,
+        sugarFrac: 1.0,
+        traits: [0.10, 0.15, 0.0, 0.05, 0.25, 0.40, 0.05, 0.0],
+        genomeParams: {
+            sizeMaturityThreshold: 0.70,
+            hydraulicConductivity: 1.6,
+            sugarConductivity: 0.4,
+            transpirationRate: 0.002,
+            canalizationRate: 0.025,
+            connectorDecayRate: 0.0005,
+            signalEmissionRate: [0.8, 1.0, 1.0, 1.0, 1.2, 1.5, 1.0, 1.0],
+            signalDecayRate: [0.015, 0.015, 0.015, 0.015, 0.010, 0.010, 0.015, 0.015],
+            signalRange: [200, 250, 250, 250, 300, 350, 250, 250],
+            slotFiringOrder: [2, 4, 1, 5, 0]
+        },
+        instructionRules: [
+            {
+                conditions: [
+                    { op: "LT", type: "VAR", left: "waterRatio", right: 0.70 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.20 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", bias: [0.0, 0.15, 0.0, 0.0, 0.15, 0.65, 0.05, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.85 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.60 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 0, bias: [0.10, 0.10, 0.0, 0.05, 0.70, 0.0, 0.05, 0.0] }]
+            }
+        ]
+    },
+    {
+        id: "generalist_pioneer",
+        name: "Generalist Seedling",
+        icon: "🌱",
+        category: "Balanced",
+        author: "Antigravity AI",
+        description: "Versatile and highly adaptive baseline organism. Dynamically balances root exploration and shoot photosynthesis in response to ambient conditions.",
         size: 12,
         waterFrac: 1.0,
         sugarFrac: 1.0,
-        traits: [0.4, 0.1, 0.0, 0.0, 0.2, 0.3, 0.0, 0.0], // Photo, Vasc, Mot, Def, Stor, Root, Struct, Sense
+        traits: [0.35, 0.20, 0.0, 0.0, 0.15, 0.25, 0.05, 0.0],
         genomeParams: {
-            traitWeights: JSON.parse(JSON.stringify(defaultG.traitWeights)),
-            sizeMaturityThreshold: defaultG.sizeMaturityThreshold,
-            hydraulicConductivity: defaultG.hydraulicConductivity,
-            sugarConductivity: defaultG.sugarConductivity,
-            transpirationRate: defaultG.transpirationRate,
-            canalizationRate: defaultG.canalizationRate,
-            connectorDecayRate: defaultG.connectorDecayRate,
-            slotFiringOrder: [...(defaultG.slotFiringOrder || [0, 1, 5, 2, 4])]
+            sizeMaturityThreshold: 0.80,
+            hydraulicConductivity: 0.8,
+            sugarConductivity: 0.5,
+            transpirationRate: 0.006,
+            canalizationRate: 0.02,
+            connectorDecayRate: 0.001,
+            signalEmissionRate: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+            signalDecayRate: [0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015],
+            signalRange: [250, 250, 250, 250, 250, 250, 250, 250],
+            slotFiringOrder: [0, 1, 5, 2, 4]
         },
         instructionRules: [
-            // 1. SEED/VASC -> VASCULAR (If both resources are full > 0.8)
             {
                 conditions: [
-                    { op: "LT", type: "VAR", left: "traitPhoto", right: 0.5 }, // Not a leaf
-                    { op: "LT", type: "VAR", left: "traitRoot", right: 0.5 }, // Not a root
+                    { op: "LT", type: "VAR", left: "traitPhoto", right: 0.5 },
+                    { op: "LT", type: "VAR", left: "traitRoot", right: 0.5 },
                     { op: "GT", type: "VAR", left: "sugarRatio", right: 0.8 },
                     { op: "GT", type: "VAR", left: "waterRatio", right: 0.8 }
                 ],
                 actions: [{ type: "GROW_MERISTEM", bias: [0.0, 0.85, 0.0, 0.0, 0.05, 0.0, 0.1, 0.0] }]
             },
-            // 2. SEED/VASC -> LEAF (If sugar is low < 0.5, but has water to spare > 0.3)
             {
                 conditions: [
-                    { op: "LT", type: "VAR", left: "traitPhoto", right: 0.5 }, // Not a leaf
-                    { op: "LT", type: "VAR", left: "traitRoot", right: 0.5 }, // Not a root
                     { op: "LT", type: "VAR", left: "sugarRatio", right: 0.5 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.3 } 
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.3 }
                 ],
                 actions: [{ type: "GROW_MERISTEM", bias: [0.85, 0.05, 0.0, 0.0, 0.05, 0.0, 0.05, 0.0] }]
             },
-            // 3. SEED -> ROOT (If water is low < 0.5, but has sugar to spare > 0.3)
             {
                 conditions: [
-                    { op: "GT", type: "VAR", left: "traitStorage", right: 0.15 }, // Seed identifier
                     { op: "LT", type: "VAR", left: "waterRatio", right: 0.5 },
                     { op: "GT", type: "VAR", left: "sugarRatio", right: 0.3 }
                 ],
-                actions: [{ type: "GROW_MERISTEM", bias: [0.0, 0.05, 0.0, 0.0, 0.1, 0.8, 0.05, 0.0] }]
-            },
-            // 4. ROOT -> ROOT (If self is root and water is low, requires sugar)
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitRoot", right: 0.5 }, // Root identifier
-                    { op: "LT", type: "VAR", left: "waterRatio", right: 0.5 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.3 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", bias: [0.0, 0.05, 0.0, 0.0, 0.1, 0.8, 0.05, 0.0] }]
+                actions: [{ type: "GROW_MERISTEM", bias: [0.0, 0.10, 0.0, 0.0, 0.1, 0.75, 0.05, 0.0] }]
             }
         ]
-    };
+    },
+    {
+        id: "succulent_bulb",
+        name: "Succulent Bulb",
+        icon: "🌺",
+        category: "Storage",
+        author: "Antigravity AI",
+        description: "Massive water and sugar storage bank with thick fleshy tissue and ultra-low maintenance respiration. Survives prolonged darkness and drought.",
+        size: 18,
+        waterFrac: 1.0,
+        sugarFrac: 1.0,
+        traits: [0.15, 0.10, 0.0, 0.05, 0.55, 0.10, 0.05, 0.0],
+        genomeParams: {
+            sizeMaturityThreshold: 0.85,
+            hydraulicConductivity: 0.6,
+            sugarConductivity: 0.4,
+            transpirationRate: 0.003,
+            canalizationRate: 0.015,
+            connectorDecayRate: 0.0003,
+            signalEmissionRate: [0.9, 0.8, 1.0, 1.0, 1.5, 1.0, 1.0, 1.0],
+            signalDecayRate: [0.015, 0.015, 0.015, 0.015, 0.008, 0.015, 0.015, 0.015],
+            signalRange: [200, 200, 200, 200, 350, 250, 250, 250],
+            slotFiringOrder: [0, 1, 5, 2, 4]
+        },
+        instructionRules: [
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.85 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.85 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", bias: [0.15, 0.10, 0.0, 0.05, 0.60, 0.05, 0.05, 0.0] }]
+            }
+        ]
+    },
+    {
+        id: "creeping_grass",
+        name: "Creeping Meadow Grass",
+        icon: "🌾",
+        category: "Spreader",
+        author: "Antigravity AI",
+        description: "Dense ground-cover runner. Fast horizontal branching through radial Branch stems creates a resilient web of shallow roots and compact photosynthetic blades.",
+        size: 10,
+        waterFrac: 1.0,
+        sugarFrac: 1.0,
+        traits: [0.30, 0.35, 0.0, 0.0, 0.05, 0.20, 0.10, 0.0],
+        genomeParams: {
+            sizeMaturityThreshold: 0.65,
+            hydraulicConductivity: 1.2,
+            sugarConductivity: 0.8,
+            transpirationRate: 0.005,
+            canalizationRate: 0.04,
+            connectorDecayRate: 0.0012,
+            signalEmissionRate: [1.0, 1.3, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+            signalDecayRate: [0.015, 0.010, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015],
+            signalRange: [250, 300, 250, 250, 250, 250, 250, 250],
+            slotFiringOrder: [1, 5, 2, 4, 0]
+        },
+        instructionRules: [
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.60 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.50 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", bias: [0.25, 0.45, 0.0, 0.0, 0.05, 0.15, 0.10, 0.0] }]
+            }
+        ]
+    },
+    {
+        id: "proto_hydra",
+        name: "Motile Proto-Hydra",
+        icon: "🐉",
+        category: "Motile",
+        author: "Antigravity AI",
+        description: "Animal-like motile organism with flexible spring joints and high mobility investment for dynamic physical flexing and locomotion.",
+        size: 11,
+        waterFrac: 0.8,
+        sugarFrac: 0.8,
+        traits: [0.05, 0.15, 0.50, 0.10, 0.05, 0.05, 0.0, 0.10],
+        genomeParams: {
+            sizeMaturityThreshold: 0.70,
+            hydraulicConductivity: 0.9,
+            sugarConductivity: 0.6,
+            transpirationRate: 0.004,
+            canalizationRate: 0.02,
+            connectorDecayRate: 0.001,
+            signalEmissionRate: [1.0, 1.0, 1.5, 1.0, 1.0, 1.0, 1.0, 1.5],
+            signalDecayRate: [0.015, 0.015, 0.012, 0.015, 0.015, 0.015, 0.015, 0.010],
+            signalRange: [250, 250, 300, 250, 250, 250, 250, 300],
+            slotFiringOrder: [0, 1, 5, 2, 4]
+        },
+        instructionRules: [
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.65 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.60 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", bias: [0.05, 0.15, 0.60, 0.05, 0.05, 0.0, 0.0, 0.10] }]
+            }
+        ]
+    },
+    {
+        id: "thorn_fortress",
+        name: "Thorn Fortress",
+        icon: "🛡️",
+        category: "Defense",
+        author: "Antigravity AI",
+        description: "Heavy structural armor, toxin-filled spines, and high defense allocation. Highly resistant to physical deformation and environmental stress.",
+        size: 15,
+        waterFrac: 1.0,
+        sugarFrac: 1.0,
+        traits: [0.20, 0.15, 0.0, 0.45, 0.10, 0.05, 0.05, 0.0],
+        genomeParams: {
+            sizeMaturityThreshold: 0.75,
+            hydraulicConductivity: 0.8,
+            sugarConductivity: 0.5,
+            transpirationRate: 0.005,
+            canalizationRate: 0.02,
+            connectorDecayRate: 0.0006,
+            signalEmissionRate: [1.0, 1.0, 1.0, 1.5, 1.0, 1.0, 1.2, 1.0],
+            signalDecayRate: [0.015, 0.015, 0.015, 0.010, 0.015, 0.015, 0.015, 0.015],
+            signalRange: [250, 250, 250, 300, 250, 250, 250, 250],
+            slotFiringOrder: [0, 1, 5, 2, 4]
+        },
+        instructionRules: [
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.70 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.60 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", bias: [0.15, 0.15, 0.0, 0.55, 0.05, 0.05, 0.05, 0.0] }]
+            }
+        ]
+    },
+    {
+        id: "fruiting_angiosperm",
+        name: "Fruiting Angiosperm",
+        icon: "🌸",
+        category: "Reproductive",
+        author: "Antigravity AI",
+        description: "Flowering plant that invests energy into specialized sugar-packed Seed reproductive capsules for long-range dispersal and colonization.",
+        size: 13,
+        waterFrac: 1.0,
+        sugarFrac: 1.0,
+        traits: [0.35, 0.20, 0.0, 0.0, 0.10, 0.15, 0.20, 0.0], // Photo, Branch, Mot, Def, Stor, Root, Seed, Sense
+        genomeParams: {
+            sizeMaturityThreshold: 0.75,
+            hydraulicConductivity: 0.9,
+            sugarConductivity: 0.6,
+            transpirationRate: 0.006,
+            canalizationRate: 0.025,
+            connectorDecayRate: 0.0008,
+            signalEmissionRate: [1.2, 1.0, 1.0, 1.0, 1.0, 1.0, 1.5, 1.0],
+            signalDecayRate: [0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.010, 0.015],
+            signalRange: [250, 250, 250, 250, 250, 250, 320, 250],
+            slotFiringOrder: [0, 1, 5, 2, 4]
+        },
+        instructionRules: [
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.80 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.75 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 0, bias: [0.05, 0.10, 0.0, 0.0, 0.10, 0.0, 0.75, 0.0] }]
+            }
+        ]
+    }
+];
+
+// Active seed library (loaded from localStorage or defaults)
+let seedBookLibrary = [];
+let activeSeedId = "seed1";
+let activeFilterCategory = "all";
+let customSeedConfig = null;
+
+/**
+ * Creates a native Genome instance compiled with rules from any seed configuration object.
+ * @param {Object} config
+ * @returns {Genome}
+ */
+function createCustomGenome(config) {
+    let g = new Genome();
+    if (config && config.genomeParams) {
+        Object.assign(g, JSON.parse(JSON.stringify(config.genomeParams)));
+    }
+    if (config && config.instructionRules) {
+        g.instructionRules = JSON.parse(JSON.stringify(config.instructionRules));
+        g.compileRules();
+    }
+    return g;
+}
+
+/**
+ * Loads library from browser LocalStorage with fallback to AI preset defaults.
+ */
+function loadSeedBookLibrary() {
+    try {
+        let saved = localStorage.getItem('ecosystem_seed_book_v11');
+        if (saved) {
+            let parsed = JSON.parse(saved);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                seedBookLibrary = parsed;
+                return;
+            }
+        }
+    } catch (e) {
+        console.warn("Could not load Seed Book from localStorage:", e);
+    }
+    // Fallback to defaults
+    seedBookLibrary = JSON.parse(JSON.stringify(DEFAULT_SEED_BOOK));
+    saveSeedBookLibrary();
+}
+
+/**
+ * Persists the Seed Book library to browser LocalStorage.
+ */
+function saveSeedBookLibrary() {
+    try {
+        localStorage.setItem('ecosystem_seed_book_v11', JSON.stringify(seedBookLibrary));
+    } catch (e) {
+        console.warn("Could not save Seed Book to localStorage:", e);
+    }
+}
+
+/**
+ * Main initialization entrypoint for Seed Book & Seed Creator workspace.
+ */
+function initSeedCreatorWorkspace() {
+    loadSeedBookLibrary();
+
+    // Default to the first seed in library
+    let initialSeed = seedBookLibrary.find(s => s.id === activeSeedId) || seedBookLibrary[0];
+    if (initialSeed) {
+        activeSeedId = initialSeed.id;
+        customSeedConfig = JSON.parse(JSON.stringify(initialSeed));
+    } else {
+        customSeedConfig = JSON.parse(JSON.stringify(DEFAULT_SEED_BOOK[0]));
+    }
 
     // DOM References
     let btnOpen = document.getElementById('btn-seed-creator');
     let btnClose = document.getElementById('btn-seed-creator-close');
     let win = document.getElementById('seed-creator-window');
     let header = document.getElementById('seed-creator-header');
+    let btnSidebarBook = document.getElementById('btn-sidebar-open-seedbook');
 
-    if (btnOpen && win) {
-        btnOpen.addEventListener('click', () => {
-            win.classList.remove('hidden');
-            syncSeedCreatorUI();
-        });
-    }
-    if (btnClose && win) {
-        btnClose.addEventListener('click', () => {
-            win.classList.add('hidden');
-        });
+    function openSeedWindow(tabId = 'tab-seed-book') {
+        if (!win) return;
+        win.classList.remove('hidden');
+        switchSeedTab(tabId);
+        renderSeedBookGrid();
+        syncSeedCreatorUI();
     }
 
-    if (win && header) {
-        makeElementDraggable(win, header); // defined in ui.js
+    if (btnOpen) btnOpen.addEventListener('click', () => openSeedWindow('tab-seed-book'));
+    if (btnSidebarBook) btnSidebarBook.addEventListener('click', () => openSeedWindow('tab-seed-book'));
+    if (btnClose && win) btnClose.addEventListener('click', () => win.classList.add('hidden'));
+
+    if (win && header && typeof makeElementDraggable === 'function') {
+        makeElementDraggable(win, header);
     }
 
-    // Tabs logic
+    // Tab Navigation Logic
     let tabs = document.querySelectorAll('.seed-tab-btn');
-    let contents = document.querySelectorAll('.seed-tab-content');
     tabs.forEach(tab => {
         tab.addEventListener('click', () => {
-            tabs.forEach(t => {
-                t.classList.remove('active');
-                t.style.color = 'var(--text-muted)';
-            });
-            tab.classList.add('active');
-            tab.style.color = 'var(--text-main)';
-            
             let targetTab = tab.getAttribute('data-tab');
-            contents.forEach(content => {
-                if (content.id === targetTab) {
-                    content.classList.remove('hidden');
-                } else {
-                    content.classList.add('hidden');
-                }
-            });
+            switchSeedTab(targetTab);
         });
     });
 
-    // Populate Tab 1: Trait Sliders dynamically
+    function switchSeedTab(targetTabId) {
+        let tabs = document.querySelectorAll('.seed-tab-btn');
+        let contents = document.querySelectorAll('.seed-tab-content');
+
+        tabs.forEach(t => {
+            let isTarget = t.getAttribute('data-tab') === targetTabId;
+            t.classList.toggle('active', isTarget);
+            t.style.color = isTarget ? 'var(--text-main)' : 'var(--text-muted)';
+        });
+
+        contents.forEach(content => {
+            if (content.id === targetTabId) {
+                content.classList.remove('hidden');
+            } else {
+                content.classList.add('hidden');
+            }
+        });
+
+        if (targetTabId === 'tab-seed-book') {
+            renderSeedBookGrid();
+        } else if (targetTabId === 'tab-universal-constants') {
+            renderUniversalMatrixGrid();
+            syncUniversalJson();
+        } else if (targetTabId === 'tab-final-genome') {
+            syncFinalGenomeJson();
+        } else if (targetTabId === 'tab-genome-parameters') {
+            syncSeedCreatorUIElements();
+        }
+    }
+
+    // ── Seed Book Search & Category Filters ──
+    let searchInput = document.getElementById('input-seed-search');
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            renderSeedBookGrid();
+        });
+    }
+
+    let filterPills = document.querySelectorAll('.seed-filter-pill');
+    filterPills.forEach(pill => {
+        pill.addEventListener('click', () => {
+            filterPills.forEach(p => p.classList.remove('active'));
+            pill.classList.add('active');
+            activeFilterCategory = pill.getAttribute('data-cat') || 'all';
+            renderSeedBookGrid();
+        });
+    });
+
+    // ── Seed Book Action Buttons ──
+    let btnNewSeed = document.getElementById('btn-sb-new-seed');
+    if (btnNewSeed) {
+        btnNewSeed.addEventListener('click', () => {
+            customSeedConfig = {
+                id: "custom_" + Date.now(),
+                name: "New Custom Species",
+                icon: "🌱",
+                category: "Custom",
+                author: "User",
+                description: "Custom designed species created in the Seed Creator Workspace.",
+                size: 12,
+                waterFrac: 1.0,
+                sugarFrac: 1.0,
+                traits: [0.30, 0.30, 0.0, 0.0, 0.10, 0.20, 0.10, 0.0],
+                genomeParams: JSON.parse(JSON.stringify(DEFAULT_SEED_BOOK[0].genomeParams)),
+                instructionRules: [
+                    {
+                        conditions: [{ op: "GT", type: "VAR", left: "sugarRatio", right: 0.6 }],
+                        actions: [{ type: "GROW_MERISTEM", bias: [0.6, 0.2, 0, 0, 0.1, 0.1, 0, 0] }]
+                    }
+                ]
+            };
+            syncSeedCreatorUI();
+            switchSeedTab('tab-genome-parameters');
+        });
+    }
+
+    let btnSaveCurrent = document.getElementById('btn-sb-save-current');
+    let btnSaveToBookFooter = document.getElementById('btn-sc-save-to-book');
+    if (btnSaveCurrent) btnSaveCurrent.addEventListener('click', openSaveSeedModal);
+    if (btnSaveToBookFooter) btnSaveToBookFooter.addEventListener('click', openSaveSeedModal);
+
+    let btnResetDefaults = document.getElementById('btn-sb-reset-defaults');
+    if (btnResetDefaults) {
+        btnResetDefaults.addEventListener('click', () => {
+            if (confirm("Reset Seed Book to AI Default Presets? Any custom species will be restored.")) {
+                seedBookLibrary = JSON.parse(JSON.stringify(DEFAULT_SEED_BOOK));
+                saveSeedBookLibrary();
+                setActiveSeed(DEFAULT_SEED_BOOK[0].id);
+                renderSeedBookGrid();
+            }
+        });
+    }
+
+    // ── Export & Import ──
+    let btnExportAll = document.getElementById('btn-sb-export-all');
+    if (btnExportAll) {
+        btnExportAll.addEventListener('click', () => {
+            let dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(seedBookLibrary, null, 2));
+            let downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", "ecosystem_seed_book.json");
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        });
+    }
+
+    let btnImportJson = document.getElementById('btn-sb-import-json');
+    let fileInput = document.getElementById('input-seed-file-import');
+    if (btnImportJson && fileInput) {
+        btnImportJson.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+            let file = e.target.files[0];
+            if (!file) return;
+            let reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    let parsed = JSON.parse(event.target.result);
+                    if (Array.isArray(parsed)) {
+                        seedBookLibrary = parsed;
+                    } else if (parsed && parsed.name && parsed.traits) {
+                        seedBookLibrary.unshift(parsed);
+                    }
+                    saveSeedBookLibrary();
+                    renderSeedBookGrid();
+                    alert("Seeds imported successfully!");
+                } catch (err) {
+                    alert("Invalid JSON file: " + err.message);
+                }
+            };
+            reader.readAsText(file);
+        });
+    }
+
+    // ── Save Seed Modal Dialog Logic ──
+    let saveModal = document.getElementById('seed-save-modal');
+    let inputModalName = document.getElementById('input-modal-seed-name');
+    let inputModalIcon = document.getElementById('input-modal-seed-icon');
+    let selectModalCat = document.getElementById('select-modal-seed-cat');
+    let inputModalDesc = document.getElementById('input-modal-seed-desc');
+    let btnModalCancel = document.getElementById('btn-modal-seed-cancel');
+    let btnModalConfirm = document.getElementById('btn-modal-seed-confirm');
+
+    function openSaveSeedModal() {
+        if (!saveModal) return;
+        saveModal.classList.remove('hidden');
+        if (inputModalName) inputModalName.value = customSeedConfig.name || "My Custom Species";
+        if (inputModalIcon) inputModalIcon.value = customSeedConfig.icon || "🌿";
+        if (selectModalCat) selectModalCat.value = customSeedConfig.category || "Custom Variety";
+        if (inputModalDesc) inputModalDesc.value = customSeedConfig.description || "A custom designed plant variety.";
+    }
+
+    if (btnModalCancel && saveModal) {
+        btnModalCancel.addEventListener('click', () => saveModal.classList.add('hidden'));
+    }
+
+    if (btnModalConfirm && saveModal) {
+        btnModalConfirm.addEventListener('click', () => {
+            let name = inputModalName.value.trim() || "Custom Seed";
+            let icon = inputModalIcon.value.trim() || "🌱";
+            let cat = selectModalCat.value || "Custom";
+            let desc = inputModalDesc.value.trim() || "Custom created species.";
+
+            let newSeed = JSON.parse(JSON.stringify(customSeedConfig));
+            newSeed.id = "custom_" + Date.now();
+            newSeed.name = name;
+            newSeed.icon = icon;
+            newSeed.category = cat;
+            newSeed.author = "User";
+            newSeed.description = desc;
+
+            seedBookLibrary.unshift(newSeed);
+            saveSeedBookLibrary();
+            setActiveSeed(newSeed.id);
+            saveModal.classList.add('hidden');
+            switchSeedTab('tab-seed-book');
+        });
+    }
+
+    // ── Tab 2: Universal Strategy Matrix Interactive Editor ──
+    let isUnivJsonMode = false;
+    let btnUnivMode = document.getElementById('btn-univ-mode');
+    let btnUnivReset = document.getElementById('btn-univ-reset');
+    let univGridContainer = document.getElementById('univ-grid-container');
+    let univJsonContainer = document.getElementById('univ-json-container');
+    let txUnivJson = document.getElementById('tx-univ-strategy-json');
+    let univJsonStatus = document.getElementById('univ-json-status');
+
+    const UNIV_MATRIX_PROPS = [
+        { key: 'sizeCap', label: 'Size Cap', step: 1, min: 1, max: 100 },
+        { key: 'waterCapacity', label: 'Water Cap', step: 1, min: 1, max: 200 },
+        { key: 'sugarCapacity', label: 'Sugar Cap', step: 1, min: 1, max: 200 },
+        { key: 'connectorLength', label: 'Max Length', step: 0.1, min: 0.2, max: 10 },
+        { key: 'connectorThickness', label: 'Max Wood', step: 0.5, min: 0.5, max: 50 },
+        { key: 'structuralRigidity', label: 'Rigidity', step: 0.05, min: 0, max: 1.0 },
+        { key: 'meristemSlots', label: 'Slots', step: 1, min: 0, max: 6 },
+        { key: 'metabolicCost', label: 'Metab. Burn', step: 0.1, min: 0.01, max: 10.0 }
+    ];
+
+    const TRAIT_HEADER_LABELS = [
+        { name: 'Pho', color: 'rgb(34,197,94)' },
+        { name: 'Bra', color: 'rgb(161,98,7)' },
+        { name: 'Mot', color: 'rgb(234,179,8)' },
+        { name: 'Def', color: 'rgb(239,68,68)' },
+        { name: 'Sto', color: 'rgb(254,243,199)' },
+        { name: 'Roo', color: 'rgb(37,99,235)' },
+        { name: 'See', color: 'rgb(236,72,153)' },
+        { name: 'Sen', color: 'rgb(168,85,247)' }
+    ];
+
+    function renderUniversalMatrixGrid() {
+        if (!univGridContainer) return;
+
+        let activeEl = document.activeElement;
+        let activeDataProp = activeEl ? activeEl.getAttribute('data-prop') : null;
+        let activeDataIdx = activeEl ? activeEl.getAttribute('data-idx') : null;
+
+        let html = `
+            <table class="univ-matrix-table">
+                <thead>
+                    <tr>
+                        <th style="text-align:left; color:var(--text-muted); width:85px;">Property</th>
+                        ${TRAIT_HEADER_LABELS.map(t => `<th style="color:${t.color}; font-size:0.68rem;">${t.name}</th>`).join('')}
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
+        UNIV_MATRIX_PROPS.forEach(p => {
+            let arr = WorldGenome.traitWeights[p.key] || [0, 0, 0, 0, 0, 0, 0, 0];
+            html += `
+                <tr>
+                    <td style="text-align:left; font-weight:600; color:var(--text-main); font-size:0.64rem;">${p.label}</td>
+                    ${arr.map((val, idx) => `
+                        <td>
+                            <input type="number" 
+                                class="univ-cell-input" 
+                                data-prop="${p.key}" 
+                                data-idx="${idx}" 
+                                step="${p.step}" 
+                                min="${p.min}" 
+                                max="${p.max}" 
+                                value="${val}" 
+                                title="${p.label} for ${TRAIT_HEADER_LABELS[idx].name}">
+                        </td>
+                    `).join('')}
+                </tr>
+            `;
+        });
+
+        html += `</tbody></table>`;
+        univGridContainer.innerHTML = html;
+
+        // Attach listeners to input cells
+        let inputs = univGridContainer.querySelectorAll('.univ-cell-input');
+        inputs.forEach(input => {
+            input.addEventListener('input', () => {
+                let prop = input.getAttribute('data-prop');
+                let idx = parseInt(input.getAttribute('data-idx'));
+                let val = parseFloat(input.value);
+                if (isNaN(val)) val = 0;
+
+                if (WorldGenome.traitWeights[prop]) {
+                    WorldGenome.traitWeights[prop][idx] = val;
+                    WorldGenome.saveTraitWeights();
+                    syncUniversalJson();
+                }
+            });
+        });
+
+        // Restore focus if re-rendered while editing
+        if (activeDataProp && activeDataIdx !== null) {
+            let newActive = univGridContainer.querySelector(`.univ-cell-input[data-prop="${activeDataProp}"][data-idx="${activeDataIdx}"]`);
+            if (newActive) newActive.focus();
+        }
+    }
+
+    function syncUniversalJson() {
+        if (!txUnivJson) return;
+        if (document.activeElement !== txUnivJson) {
+            txUnivJson.value = JSON.stringify(WorldGenome.traitWeights, null, 2);
+            if (univJsonStatus) {
+                univJsonStatus.textContent = '✓ Saved to LocalStorage & Simulation';
+                univJsonStatus.style.color = '#10b981';
+            }
+        }
+    }
+
+    if (btnUnivMode) {
+        btnUnivMode.addEventListener('click', () => {
+            isUnivJsonMode = !isUnivJsonMode;
+            if (isUnivJsonMode) {
+                btnUnivMode.textContent = 'Grid Mode';
+                btnUnivMode.classList.add('active');
+                if (univGridContainer) univGridContainer.classList.add('hidden');
+                if (univJsonContainer) univJsonContainer.classList.remove('hidden');
+                syncUniversalJson();
+            } else {
+                btnUnivMode.textContent = 'JSON Mode';
+                btnUnivMode.classList.remove('active');
+                if (univGridContainer) univGridContainer.classList.remove('hidden');
+                if (univJsonContainer) univJsonContainer.classList.add('hidden');
+                renderUniversalMatrixGrid();
+            }
+        });
+    }
+
+    if (btnUnivReset) {
+        btnUnivReset.addEventListener('click', () => {
+            if (confirm("Reset Universal Physical Strategy Matrix to default balanced constants?")) {
+                WorldGenome.resetTraitWeights();
+                renderUniversalMatrixGrid();
+                syncUniversalJson();
+                btnUnivReset.textContent = 'Reset ✓';
+                setTimeout(() => { btnUnivReset.textContent = '↺ Reset'; }, 1000);
+            }
+        });
+    }
+
+    if (txUnivJson) {
+        txUnivJson.addEventListener('input', () => {
+            try {
+                let parsed = JSON.parse(txUnivJson.value);
+                if (typeof parsed !== 'object' || parsed === null) throw new Error("Must be a JSON object.");
+                WorldGenome.traitWeights = parsed;
+                WorldGenome.saveTraitWeights();
+                renderUniversalMatrixGrid();
+                if (univJsonStatus) {
+                    univJsonStatus.textContent = '✓ Valid Strategy Matrix JSON (Applied)';
+                    univJsonStatus.style.color = '#10b981';
+                }
+            } catch (err) {
+                if (univJsonStatus) {
+                    univJsonStatus.textContent = '⚠️ Invalid JSON: ' + err.message;
+                    univJsonStatus.style.color = '#ef4444';
+                }
+            }
+        });
+    }
+
+    // Populate Tab 3: Trait Sliders dynamically
     let traitContainer = document.getElementById('sc-trait-sliders-container');
-    let traitNames = ['Photo', 'Vascular', 'Motile', 'Defense', 'Storage', 'Root', 'Structure', 'Sensing'];
+    let traitNames = ['Photo (Leaf)', 'Branch (Stem)', 'Motile', 'Defense', 'Storage', 'Root', 'Seed (Repro)', 'Sensing'];
     if (traitContainer) {
         traitContainer.innerHTML = '';
         traitNames.forEach((name, i) => {
             let row = document.createElement('div');
             row.className = 'slider-group';
-            row.style.marginTop = '8px';
+            row.style.marginTop = '6px';
             row.innerHTML = `
                 <label><span>${name}</span><span id="val-sc-t-${i}">0.00</span></label>
                 <input type="range" class="sc-trait-slider" data-idx="${i}" min="0" max="1" step="0.05" value="0.0" style="height:4px;">
@@ -125,7 +893,6 @@ function initSeedCreatorWorkspace() {
             traitContainer.appendChild(row);
         });
 
-        // Add event listeners to sliders
         let scSliders = traitContainer.querySelectorAll('.sc-trait-slider');
         scSliders.forEach(sl => {
             sl.addEventListener('input', () => {
@@ -133,6 +900,7 @@ function initSeedCreatorWorkspace() {
                 customSeedConfig.traits[idx] = parseFloat(sl.value);
                 document.getElementById(`val-sc-t-${idx}`).textContent = nf(customSeedConfig.traits[idx], 1, 2);
                 updateTraitSum();
+                syncFinalGenomeJson();
             });
         });
     }
@@ -145,7 +913,7 @@ function initSeedCreatorWorkspace() {
             if (Math.abs(sum - 1.0) < 0.001) {
                 sumLbl.style.color = 'var(--green)';
             } else {
-                sumLbl.style.color = '#fb923c'; // orange
+                sumLbl.style.color = '#fb923c';
             }
         }
     }
@@ -167,13 +935,14 @@ function initSeedCreatorWorkspace() {
         });
     }
 
-    // Tab 1: Attributes sliders
+    // Attributes sliders
     let slSize = document.getElementById('sl-sc-size');
     let lblSize = document.getElementById('val-sc-size');
     if (slSize && lblSize) {
         slSize.addEventListener('input', () => {
             customSeedConfig.size = parseFloat(slSize.value);
             lblSize.textContent = customSeedConfig.size;
+            syncFinalGenomeJson();
         });
     }
 
@@ -183,6 +952,7 @@ function initSeedCreatorWorkspace() {
         slWater.addEventListener('input', () => {
             customSeedConfig.waterFrac = parseFloat(slWater.value);
             lblWater.textContent = nf(customSeedConfig.waterFrac, 1, 1);
+            syncFinalGenomeJson();
         });
     }
 
@@ -192,32 +962,21 @@ function initSeedCreatorWorkspace() {
         slSugar.addEventListener('input', () => {
             customSeedConfig.sugarFrac = parseFloat(slSugar.value);
             lblSugar.textContent = nf(customSeedConfig.sugarFrac, 1, 1);
+            syncFinalGenomeJson();
         });
     }
 
-    // Tab 2: Physiological constants
+    // Physiological constants sliders
     function bindParamSlider(id, valId, paramKey, min, max, isFloat = true) {
         let sl = document.getElementById(id);
         let lbl = document.getElementById(valId);
         if (!sl || !lbl) return;
         sl.addEventListener('input', () => {
             let val = parseFloat(sl.value);
+            if (!customSeedConfig.genomeParams) customSeedConfig.genomeParams = {};
             customSeedConfig.genomeParams[paramKey] = val;
             lbl.textContent = isFloat ? val.toFixed(3) : val.toString();
-        });
-    }
-
-    let txStrategyJson = document.getElementById('tx-gp-strategy-json');
-    let strategyStatus = document.getElementById('gp-strategy-json-status');
-    if (txStrategyJson) {
-        txStrategyJson.addEventListener('input', () => {
-            try {
-                let parsed = JSON.parse(txStrategyJson.value);
-                customSeedConfig.genomeParams.traitWeights = parsed;
-                if (strategyStatus) strategyStatus.textContent = '';
-            } catch (e) {
-                if (strategyStatus) strategyStatus.textContent = 'Error: ' + e.message;
-            }
+            syncFinalGenomeJson();
         });
     }
 
@@ -233,61 +992,14 @@ function initSeedCreatorWorkspace() {
         txtFiringOrder.addEventListener('change', () => {
             let parts = txtFiringOrder.value.split(',').map(s => parseInt(s.trim()));
             let valid = parts.filter(n => !isNaN(n) && n >= 0 && n <= 5);
+            if (!customSeedConfig.genomeParams) customSeedConfig.genomeParams = {};
             customSeedConfig.genomeParams.slotFiringOrder = valid;
             txtFiringOrder.value = valid.join(', ');
+            syncFinalGenomeJson();
         });
     }
 
-    // Tab 3: Rule Editor Mode Toggling (Visual vs JSON)
-    let btnRuleMode = document.getElementById('btn-sc-rule-mode');
     let visualList = document.getElementById('sc-rules-visual-list');
-    let jsonContainer = document.getElementById('sc-rules-json-container');
-    let txJson = document.getElementById('tx-sc-rules-json');
-    let jsonStatus = document.getElementById('sc-rules-json-status');
-    let ruleEditorMode = 'visual'; // 'visual' or 'json'
-
-    if (btnRuleMode && visualList && jsonContainer && txJson) {
-        btnRuleMode.addEventListener('click', () => {
-            if (ruleEditorMode === 'visual') {
-                ruleEditorMode = 'json';
-                btnRuleMode.textContent = 'Visual Mode';
-                btnRuleMode.classList.add('on');
-                visualList.classList.add('hidden');
-                jsonContainer.classList.remove('hidden');
-                txJson.value = JSON.stringify(customSeedConfig.instructionRules, null, 2);
-                if (jsonStatus) jsonStatus.textContent = '';
-            } else {
-                // Parse and validate JSON before switching back
-                try {
-                    let parsed = JSON.parse(txJson.value);
-                    if (!Array.isArray(parsed)) throw new Error("Rules must be an array of rule objects.");
-                    customSeedConfig.instructionRules = parsed;
-                    ruleEditorMode = 'visual';
-                    btnRuleMode.textContent = 'JSON Mode';
-                    btnRuleMode.classList.remove('on');
-                    jsonContainer.classList.add('hidden');
-                    visualList.classList.remove('hidden');
-                    renderVisualRulesList();
-                } catch (e) {
-                    if (jsonStatus) jsonStatus.textContent = 'Error: ' + e.message;
-                }
-            }
-        });
-
-        txJson.addEventListener('input', () => {
-            try {
-                let parsed = JSON.parse(txJson.value);
-                if (Array.isArray(parsed)) {
-                    customSeedConfig.instructionRules = parsed;
-                    if (jsonStatus) jsonStatus.textContent = '';
-                } else {
-                    if (jsonStatus) jsonStatus.textContent = 'Error: Must be a JSON array';
-                }
-            } catch (e) {
-                if (jsonStatus) jsonStatus.textContent = 'Error: ' + e.message;
-            }
-        });
-    }
 
     // Add Rule Button
     let btnAddRule = document.getElementById('btn-sc-add-rule');
@@ -295,14 +1007,12 @@ function initSeedCreatorWorkspace() {
         btnAddRule.addEventListener('click', () => {
             let newRule = {
                 conditions: [{ op: "GT", type: "VAR", left: "sugarRatio", right: 0.5 }],
-                actions: [{ type: "GROW_MERISTEM", bias: [0.8, 0.05, 0, 0, 0.05, 0.05, 0, 0.05] }]
+                actions: [{ type: "GROW_MERISTEM", bias: [0.7, 0.2, 0, 0, 0.05, 0.05, 0, 0] }]
             };
+            if (!customSeedConfig.instructionRules) customSeedConfig.instructionRules = [];
             customSeedConfig.instructionRules.push(newRule);
-            if (ruleEditorMode === 'visual') {
-                renderVisualRulesList();
-            } else {
-                txJson.value = JSON.stringify(customSeedConfig.instructionRules, null, 2);
-            }
+            renderVisualRulesList();
+            syncFinalGenomeJson();
         });
     }
 
@@ -310,11 +1020,12 @@ function initSeedCreatorWorkspace() {
     let btnApply = document.getElementById('btn-sc-apply-spawns');
     if (btnApply) {
         btnApply.addEventListener('click', () => {
-            btnApply.textContent = 'Applied ✓';
+            btnApply.textContent = 'Active ✓';
             btnApply.style.background = 'var(--accent)';
             btnApply.style.color = '#07090e';
+            updateActiveBanners();
             setTimeout(() => {
-                btnApply.textContent = 'Apply to Spawner';
+                btnApply.textContent = '✨ Set Active';
                 btnApply.style.background = '';
                 btnApply.style.color = '';
             }, 1000);
@@ -324,13 +1035,7 @@ function initSeedCreatorWorkspace() {
     let btnSpawn = document.getElementById('btn-sc-spawn-seed');
     if (btnSpawn) {
         btnSpawn.addEventListener('click', () => {
-            // Force reset simulation
-            nextNodeId = 1;
-            selectedNode = null;
-            nodeRecorder.clear();
-            initSimulation();
-            
-            // Highlight spawn button feedback
+            spawnActiveSeedIntoWorld();
             btnSpawn.textContent = 'Spawned 🌱';
             setTimeout(() => {
                 btnSpawn.textContent = '🌱 Spawn Seed';
@@ -343,11 +1048,15 @@ function initSeedCreatorWorkspace() {
         if (!visualList) return;
         visualList.innerHTML = '';
 
+        if (!customSeedConfig.instructionRules || customSeedConfig.instructionRules.length === 0) {
+            visualList.innerHTML = `<div style="font-size:0.72rem; color:var(--text-muted); padding:10px; text-align:center; font-style:italic;">No rules defined. Click '+ Add Rule' above.</div>`;
+            return;
+        }
+
         customSeedConfig.instructionRules.forEach((rule, rIdx) => {
             let card = document.createElement('div');
             card.className = 'sc-rule-card';
-            
-            // Header
+
             let cardHeader = document.createElement('div');
             cardHeader.className = 'sc-rule-card-header';
             cardHeader.innerHTML = `
@@ -360,7 +1069,7 @@ function initSeedCreatorWorkspace() {
             });
             card.appendChild(cardHeader);
 
-            // Conditions Section
+            // Conditions
             let condHeader = document.createElement('div');
             condHeader.style.fontSize = '0.68rem';
             condHeader.style.color = 'var(--text-muted)';
@@ -371,7 +1080,7 @@ function initSeedCreatorWorkspace() {
             rule.conditions.forEach((cond, cIdx) => {
                 let condRow = document.createElement('div');
                 condRow.className = 'sc-condition-row';
-                
+
                 let typeHtml = `
                     <select class="sc-cond-type" title="Condition Type">
                         <option value="VAR" ${cond.type === 'VAR' ? 'selected' : ''}>Local Var</option>
@@ -383,14 +1092,14 @@ function initSeedCreatorWorkspace() {
                 let leftOptions = [];
                 if (cond.type === 'VAR') {
                     leftOptions = [
-                        'sugar', 'sugarRatio', 'water', 'turgor', 'stress', 'size', 'sizeRatio', 'age',
-                        'traitPhoto', 'traitVascular', 'traitMotile', 'traitDefense', 
-                        'traitStorage', 'traitRoot', 'traitStructure', 'traitSensing'
+                        'sugar', 'sugarRatio', 'water', 'waterRatio', 'turgor', 'stress', 'size', 'sizeRatio', 'age', 'isAttached', 'isFree',
+                        'traitPhoto', 'traitBranch', 'traitMotile', 'traitDefense',
+                        'traitStorage', 'traitRoot', 'traitSeed', 'traitSensing'
                     ];
                 } else if (cond.type === 'ENV') {
                     leftOptions = ['light'];
                 } else {
-                    leftOptions = ['0', '1', '2', '3', '4', '5', '6', '7']; // signal channels
+                    leftOptions = ['photo', 'branch', 'motile', 'defense', 'storage', 'root', 'seed', 'sensing', '0', '1', '2', '3', '4', '5', '6', '7'];
                 }
 
                 let leftHtml = `
@@ -424,18 +1133,21 @@ function initSeedCreatorWorkspace() {
                     cond.type = e.target.value;
                     if (cond.type === 'VAR') cond.left = 'sugarRatio';
                     else if (cond.type === 'ENV') cond.left = 'light';
-                    else cond.left = '0';
+                    else cond.left = 'root';
                     renderVisualRulesList();
                 });
-                
+
                 condRow.querySelector('.sc-cond-left').addEventListener('change', (e) => {
                     cond.left = e.target.value;
+                    syncFinalGenomeJson();
                 });
                 condRow.querySelector('.sc-cond-op').addEventListener('change', (e) => {
                     cond.op = e.target.value;
+                    syncFinalGenomeJson();
                 });
                 condRow.querySelector('.sc-cond-right').addEventListener('change', (e) => {
                     cond.right = parseFloat(e.target.value) || 0;
+                    syncFinalGenomeJson();
                 });
                 condRow.querySelector('.sc-cond-delete').addEventListener('click', () => {
                     rule.conditions.splice(cIdx, 1);
@@ -445,7 +1157,7 @@ function initSeedCreatorWorkspace() {
                 card.appendChild(condRow);
             });
 
-            // Actions Section
+            // Actions
             let actHeader = document.createElement('div');
             actHeader.style.fontSize = '0.68rem';
             actHeader.style.color = 'var(--text-muted)';
@@ -461,9 +1173,9 @@ function initSeedCreatorWorkspace() {
                 let typeHtml = `
                     <select class="sc-act-type" title="Action Type" style="margin-bottom:4px;">
                         <option value="GROW_MERISTEM" ${act.type === 'GROW_MERISTEM' ? 'selected' : ''}>Grow Meristem</option>
+                        <option value="DETACH" ${act.type === 'DETACH' ? 'selected' : ''}>Detach</option>
                         <option value="ADJUST_PROPERTY" ${act.type === 'ADJUST_PROPERTY' ? 'selected' : ''}>Adjust Property</option>
                         <option value="DIE" ${act.type === 'DIE' ? 'selected' : ''}>Die</option>
-                        <option value="EMIT_SIGNAL" ${act.type === 'EMIT_SIGNAL' ? 'selected' : ''}>Emit Signal</option>
                     </select>
                 `;
 
@@ -524,19 +1236,23 @@ function initSeedCreatorWorkspace() {
                         let v = e.target.value;
                         if (v === "") delete act.slot;
                         else act.slot = parseInt(v);
+                        syncFinalGenomeJson();
                     });
                     actRow.querySelector('.sc-act-bias').addEventListener('change', (e) => {
                         let parts = e.target.value.split(',').map(s => parseFloat(s.trim()));
                         if (parts.length === 8 && parts.every(p => !isNaN(p))) {
                             act.bias = parts;
+                            syncFinalGenomeJson();
                         }
                     });
                 } else if (act.type === 'ADJUST_PROPERTY') {
                     actRow.querySelector('.sc-act-prop').addEventListener('change', (e) => {
                         act.prop = e.target.value;
+                        syncFinalGenomeJson();
                     });
                     actRow.querySelector('.sc-act-amount').addEventListener('change', (e) => {
                         act.amount = parseFloat(e.target.value) || 0.0;
+                        syncFinalGenomeJson();
                     });
                 }
 
@@ -550,80 +1266,396 @@ function initSeedCreatorWorkspace() {
 
             visualList.appendChild(card);
         });
+
+        syncFinalGenomeJson();
     }
 
     // Synchronize UI from customSeedConfig
     function syncSeedCreatorUI() {
+        syncSeedCreatorUIElements();
+        updateActiveBanners();
+        syncFinalGenomeJson();
+        renderUniversalMatrixGrid();
+        syncUniversalJson();
+    }
+
+    // Synchronize slider and input DOM elements without touching the active textarea
+    function syncSeedCreatorUIElements() {
         let slSize = document.getElementById('sl-sc-size');
         let lblSize = document.getElementById('val-sc-size');
-        if (slSize && lblSize) {
+        if (slSize && lblSize && customSeedConfig.size !== undefined) {
             slSize.value = customSeedConfig.size;
             lblSize.textContent = customSeedConfig.size;
         }
         let slWater = document.getElementById('sl-sc-water');
         let lblWater = document.getElementById('val-sc-water');
-        if (slWater && lblWater) {
+        if (slWater && lblWater && customSeedConfig.waterFrac !== undefined) {
             slWater.value = customSeedConfig.waterFrac;
             lblWater.textContent = nf(customSeedConfig.waterFrac, 1, 1);
         }
         let slSugar = document.getElementById('sl-sc-sugar');
         let lblSugar = document.getElementById('val-sc-sugar');
-        if (slSugar && lblSugar) {
+        if (slSugar && lblSugar && customSeedConfig.sugarFrac !== undefined) {
             slSugar.value = customSeedConfig.sugarFrac;
             lblSugar.textContent = nf(customSeedConfig.sugarFrac, 1, 1);
         }
 
         let traitContainer = document.getElementById('sc-trait-sliders-container');
-        if (traitContainer) {
+        if (traitContainer && customSeedConfig.traits) {
             let scSliders = traitContainer.querySelectorAll('.sc-trait-slider');
             scSliders.forEach(sl => {
                 let idx = parseInt(sl.getAttribute('data-idx'));
-                sl.value = customSeedConfig.traits[idx];
-                document.getElementById(`val-sc-t-${idx}`).textContent = nf(customSeedConfig.traits[idx], 1, 2);
+                if (customSeedConfig.traits[idx] !== undefined) {
+                    sl.value = customSeedConfig.traits[idx];
+                    document.getElementById(`val-sc-t-${idx}`).textContent = nf(customSeedConfig.traits[idx], 1, 2);
+                }
             });
             updateTraitSum();
         }
 
         let p = customSeedConfig.genomeParams;
-        let txStrategyJson = document.getElementById('tx-gp-strategy-json');
-        if (txStrategyJson && document.activeElement !== txStrategyJson) {
-            txStrategyJson.value = JSON.stringify(p.traitWeights, null, 4);
-            let strategyStatus = document.getElementById('gp-strategy-json-status');
-            if (strategyStatus) strategyStatus.textContent = '';
-        }
+        if (p) {
+            let slGpSizeMaturity = document.getElementById('sl-gp-sizeMaturity');
+            let valGpSizeMaturity = document.getElementById('val-gp-sizeMaturity');
+            if (slGpSizeMaturity && p.sizeMaturityThreshold !== undefined) {
+                slGpSizeMaturity.value = p.sizeMaturityThreshold;
+                valGpSizeMaturity.textContent = p.sizeMaturityThreshold.toFixed(2);
+            }
 
-        let slGpSizeMaturity = document.getElementById('sl-gp-sizeMaturity');
-        let valGpSizeMaturity = document.getElementById('val-gp-sizeMaturity');
-        if(slGpSizeMaturity) { slGpSizeMaturity.value = p.sizeMaturityThreshold; valGpSizeMaturity.textContent = p.sizeMaturityThreshold.toFixed(2); }
+            let slGpHydraulic = document.getElementById('sl-gp-hydraulic');
+            let valGpHydraulic = document.getElementById('val-gp-hydraulic');
+            if (slGpHydraulic && p.hydraulicConductivity !== undefined) {
+                slGpHydraulic.value = p.hydraulicConductivity;
+                valGpHydraulic.textContent = p.hydraulicConductivity.toFixed(2);
+            }
 
-        let slGpHydraulic = document.getElementById('sl-gp-hydraulic');
-        let valGpHydraulic = document.getElementById('val-gp-hydraulic');
-        if(slGpHydraulic) { slGpHydraulic.value = p.hydraulicConductivity; valGpHydraulic.textContent = p.hydraulicConductivity.toFixed(2); }
+            let slGpSugarCond = document.getElementById('sl-gp-sugarCond');
+            let valGpSugarCond = document.getElementById('val-gp-sugarCond');
+            if (slGpSugarCond && p.sugarConductivity !== undefined) {
+                slGpSugarCond.value = p.sugarConductivity;
+                valGpSugarCond.textContent = p.sugarConductivity.toFixed(2);
+            }
 
-        let slGpSugarCond = document.getElementById('sl-gp-sugarCond');
-        let valGpSugarCond = document.getElementById('val-gp-sugarCond');
-        if(slGpSugarCond) { slGpSugarCond.value = p.sugarConductivity; valGpSugarCond.textContent = p.sugarConductivity.toFixed(2); }
+            let slGpTransp = document.getElementById('sl-gp-transp');
+            let valGpTransp = document.getElementById('val-gp-transp');
+            if (slGpTransp && p.transpirationRate !== undefined) {
+                slGpTransp.value = p.transpirationRate;
+                valGpTransp.textContent = p.transpirationRate.toFixed(4);
+            }
 
-        let slGpTransp = document.getElementById('sl-gp-transp');
-        let valGpTransp = document.getElementById('val-gp-transp');
-        if(slGpTransp) { slGpTransp.value = p.transpirationRate; valGpTransp.textContent = p.transpirationRate.toFixed(4); }
+            let slGpCanal = document.getElementById('sl-gp-canal');
+            let valGpCanal = document.getElementById('val-gp-canal');
+            if (slGpCanal && p.canalizationRate !== undefined) {
+                slGpCanal.value = p.canalizationRate;
+                valGpCanal.textContent = p.canalizationRate.toFixed(3);
+            }
 
-        let slGpCanal = document.getElementById('sl-gp-canal');
-        let valGpCanal = document.getElementById('val-gp-canal');
-        if(slGpCanal) { slGpCanal.value = p.canalizationRate; valGpCanal.textContent = p.canalizationRate.toFixed(3); }
+            let slGpDecay = document.getElementById('sl-gp-decay');
+            let valGpDecay = document.getElementById('val-gp-decay');
+            if (slGpDecay && p.connectorDecayRate !== undefined) {
+                slGpDecay.value = p.connectorDecayRate;
+                valGpDecay.textContent = p.connectorDecayRate.toFixed(4);
+            }
 
-        let slGpDecay = document.getElementById('sl-gp-decay');
-        let valGpDecay = document.getElementById('val-gp-decay');
-        if(slGpDecay) { slGpDecay.value = p.connectorDecayRate; valGpDecay.textContent = p.connectorDecayRate.toFixed(4); }
-
-        let txtFiringOrder = document.getElementById('txt-gp-firingOrder');
-        if (txtFiringOrder) {
-            txtFiringOrder.value = (p.slotFiringOrder || [0, 1, 5, 2, 4]).join(', ');
+            let txtFiringOrder = document.getElementById('txt-gp-firingOrder');
+            if (txtFiringOrder && p.slotFiringOrder) {
+                txtFiringOrder.value = p.slotFiringOrder.join(', ');
+            }
         }
 
         renderVisualRulesList();
     }
 
+    // Updates the Final Gene JSON textarea if not currently focused
+    function syncFinalGenomeJson() {
+        let txFinal = document.getElementById('tx-final-genome-json');
+        let statusEl = document.getElementById('final-genome-status');
+        if (!txFinal) return;
+        if (document.activeElement !== txFinal) {
+            txFinal.value = JSON.stringify(customSeedConfig, null, 2);
+            if (statusEl) {
+                statusEl.textContent = '✓ Synced with Workspace';
+                statusEl.style.color = '#10b981';
+            }
+        }
+    }
+
+    // ── Bind Final Gene JSON Editor Controls ──
+    let txFinal = document.getElementById('tx-final-genome-json');
+    let statusFinal = document.getElementById('final-genome-status');
+    let btnFgFormat = document.getElementById('btn-fg-format');
+    let btnFgCopy = document.getElementById('btn-fg-copy');
+
+    if (txFinal) {
+        txFinal.addEventListener('input', () => {
+            try {
+                let parsed = JSON.parse(txFinal.value);
+                if (typeof parsed !== 'object' || parsed === null) {
+                    throw new Error("Genome must be a valid JSON object.");
+                }
+
+                // Update internal customSeedConfig
+                customSeedConfig = parsed;
+
+                // Provide sensible fallbacks if properties are missing
+                if (!customSeedConfig.traits || !Array.isArray(customSeedConfig.traits)) {
+                    customSeedConfig.traits = [0.25, 0.25, 0, 0, 0.1, 0.2, 0.2, 0];
+                }
+                if (!customSeedConfig.genomeParams) {
+                    customSeedConfig.genomeParams = JSON.parse(JSON.stringify(DEFAULT_SEED_BOOK[0].genomeParams));
+                }
+                if (!customSeedConfig.instructionRules) {
+                    customSeedConfig.instructionRules = [];
+                }
+
+                // Sync all UI inputs and visual rule cards
+                syncSeedCreatorUIElements();
+                updateActiveBanners();
+
+                if (statusFinal) {
+                    statusFinal.textContent = '✓ Valid Genome JSON (Synced to Workspace)';
+                    statusFinal.style.color = '#10b981';
+                }
+            } catch (err) {
+                if (statusFinal) {
+                    statusFinal.textContent = '⚠️ Invalid JSON: ' + err.message;
+                    statusFinal.style.color = '#ef4444';
+                }
+            }
+        });
+    }
+
+    if (btnFgFormat && txFinal) {
+        btnFgFormat.addEventListener('click', () => {
+            try {
+                let parsed = JSON.parse(txFinal.value);
+                txFinal.value = JSON.stringify(parsed, null, 2);
+                if (statusFinal) {
+                    statusFinal.textContent = '✓ Formatted & Synced';
+                    statusFinal.style.color = '#10b981';
+                }
+            } catch (e) {
+                if (statusFinal) {
+                    statusFinal.textContent = '⚠️ Cannot format: ' + e.message;
+                    statusFinal.style.color = '#ef4444';
+                }
+            }
+        });
+    }
+
+    if (btnFgCopy && txFinal) {
+        btnFgCopy.addEventListener('click', () => {
+            navigator.clipboard.writeText(txFinal.value).then(() => {
+                btnFgCopy.textContent = 'Copied! ✓';
+                btnFgCopy.style.background = 'var(--green)';
+                btnFgCopy.style.color = '#07090e';
+                setTimeout(() => {
+                    btnFgCopy.textContent = '📋 Copy';
+                    btnFgCopy.style.background = '';
+                    btnFgCopy.style.color = '';
+                }, 1200);
+            });
+        });
+    }
+
     // Call sync once at init
     syncSeedCreatorUI();
+    renderSeedBookGrid();
+    renderUniversalMatrixGrid();
+    syncUniversalJson();
+}
+
+/**
+ * Updates UI banners indicating the active spawner seed.
+ */
+function updateActiveBanners() {
+    let activeSeed = seedBookLibrary.find(s => s.id === activeSeedId) || customSeedConfig;
+    if (!activeSeed) return;
+
+    let bannerName = document.getElementById('val-active-seed-name');
+    let bannerCat = document.getElementById('val-active-seed-cat');
+    let sidebarSeedName = document.getElementById('val-sidebar-active-seed');
+
+    let displayText = `${activeSeed.icon || '🌱'} ${activeSeed.name}`;
+    if (bannerName) bannerName.textContent = displayText;
+    if (bannerCat) bannerCat.textContent = activeSeed.category || 'Species';
+    if (sidebarSeedName) sidebarSeedName.textContent = displayText;
+}
+
+/**
+ * Sets the active seed species for the spawner and tool placements.
+ * @param {string} seedId
+ */
+function setActiveSeed(seedId) {
+    let seed = seedBookLibrary.find(s => s.id === seedId);
+    if (!seed) return;
+
+    activeSeedId = seedId;
+    customSeedConfig = JSON.parse(JSON.stringify(seed));
+    updateActiveBanners();
+    renderSeedBookGrid();
+    syncSeedCreatorUI();
+}
+
+/**
+ * Spawns the currently active seed into the center of the world.
+ */
+function spawnActiveSeedIntoWorld() {
+    nextNodeId = 1;
+    selectedNode = null;
+    if (typeof nodeRecorder !== 'undefined') nodeRecorder.clear();
+    initSimulation();
+}
+
+/**
+ * Renders the Seed Book Cards Grid.
+ */
+function renderSeedBookGrid() {
+    let grid = document.getElementById('seed-card-grid');
+    if (!grid) return;
+
+    grid.innerHTML = '';
+
+    let searchInput = document.getElementById('input-seed-search');
+    let query = (searchInput ? searchInput.value : '').toLowerCase().trim();
+
+    let traitColors = (typeof TRAIT_COLORS !== 'undefined') ? TRAIT_COLORS : [
+        [34, 197, 94], [161, 98, 7], [234, 179, 8], [239, 68, 68],
+        [254, 243, 199], [37, 99, 235], [236, 72, 153], [168, 85, 247]
+    ];
+
+    let filtered = seedBookLibrary.filter(seed => {
+        if (activeFilterCategory !== 'all') {
+            if (activeFilterCategory === 'custom') {
+                if (seed.author !== 'User') return false;
+            } else {
+                let catLower = (seed.category || '').toLowerCase();
+                if (!catLower.includes(activeFilterCategory.toLowerCase())) return false;
+            }
+        }
+
+        if (query) {
+            let matchesName = (seed.name || '').toLowerCase().includes(query);
+            let matchesDesc = (seed.description || '').toLowerCase().includes(query);
+            let matchesCat = (seed.category || '').toLowerCase().includes(query);
+            if (!matchesName && !matchesDesc && !matchesCat) return false;
+        }
+
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        grid.innerHTML = `<div style="grid-column: 1/-1; text-align:center; padding: 25px; color: var(--text-muted); font-size: 0.75rem; font-style: italic;">No seed species matching current filter.</div>`;
+        return;
+    }
+
+    filtered.forEach(seed => {
+        let isActive = (seed.id === activeSeedId);
+        let card = document.createElement('div');
+        card.className = 'seed-card' + (isActive ? ' active-seed' : '');
+
+        let isCustom = (seed.author === 'User');
+        let cardTop = `
+            <div class="seed-card-top">
+                <div class="seed-card-icon-title">
+                    <span class="seed-card-icon">${seed.icon || '🌱'}</span>
+                    <div>
+                        <div class="seed-card-name">${seed.name}</div>
+                        <span style="font-size:0.58rem; color:var(--text-muted);">${seed.author || 'Species'}</span>
+                    </div>
+                </div>
+                <span class="seed-badge ${isCustom ? 'custom' : ''}">${seed.category || 'Species'}</span>
+            </div>
+        `;
+
+        let cardDesc = `<div class="seed-card-desc" title="${seed.description}">${seed.description || 'No description provided.'}</div>`;
+
+        let traitSlices = '';
+        if (seed.traits) {
+            for (let i = 0; i < 8; i++) {
+                let val = seed.traits[i];
+                if (val > 0.01) {
+                    let col = traitColors[i];
+                    let sName = (typeof SIGNAL_NAMES !== 'undefined') ? SIGNAL_NAMES[i] : i;
+                    traitSlices += `<div class="seed-trait-slice" style="width:${val * 100}%; background:rgb(${col[0]},${col[1]},${col[2]});" title="${sName}: ${Math.round(val * 100)}%"></div>`;
+                }
+            }
+        }
+        let cardTraitBar = `<div class="seed-mini-trait-bar">${traitSlices}</div>`;
+
+        let ruleCount = seed.instructionRules ? seed.instructionRules.length : 0;
+        let cardStats = `
+            <div class="seed-card-stats">
+                <span>Size: ${seed.size || 12}</span>
+                <span>H₂O: ${Math.round((seed.waterFrac || 1) * 100)}%</span>
+                <span>Rules: ${ruleCount}</span>
+            </div>
+        `;
+
+        let cardActions = `
+            <div class="seed-card-actions">
+                <button class="seed-action-btn primary btn-spawn-card" title="Reset and spawn this seed">🌱 Spawn</button>
+                <button class="seed-action-btn ${isActive ? 'active-indicator' : ''} btn-active-card" title="Set as active spawner seed">${isActive ? '✓ Active' : '✨ Select'}</button>
+                <button class="seed-action-btn btn-edit-card" title="Edit traits and rules in workspace">✏️ Edit</button>
+                <button class="seed-action-btn btn-dup-card" title="Duplicate seed">📋</button>
+                ${isCustom ? `<button class="seed-action-btn danger btn-del-card" title="Delete custom seed">🗑️</button>` : ''}
+            </div>
+        `;
+
+        card.innerHTML = cardTop + cardDesc + cardTraitBar + cardStats + cardActions;
+
+        card.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            setActiveSeed(seed.id);
+        });
+
+        card.querySelector('.btn-spawn-card').addEventListener('click', (e) => {
+            e.stopPropagation();
+            setActiveSeed(seed.id);
+            spawnActiveSeedIntoWorld();
+        });
+
+        card.querySelector('.btn-active-card').addEventListener('click', (e) => {
+            e.stopPropagation();
+            setActiveSeed(seed.id);
+        });
+
+        card.querySelector('.btn-edit-card').addEventListener('click', (e) => {
+            e.stopPropagation();
+            setActiveSeed(seed.id);
+            let tabBtn = document.querySelector('.seed-tab-btn[data-tab="tab-genome-parameters"]');
+            if (tabBtn) tabBtn.click();
+        });
+
+        card.querySelector('.btn-dup-card').addEventListener('click', (e) => {
+            e.stopPropagation();
+            let dup = JSON.parse(JSON.stringify(seed));
+            dup.id = "custom_" + Date.now();
+            dup.name = seed.name + " (Copy)";
+            dup.author = "User";
+            dup.category = seed.category || "Custom";
+            seedBookLibrary.unshift(dup);
+            saveSeedBookLibrary();
+            setActiveSeed(dup.id);
+            renderSeedBookGrid();
+        });
+
+        let delBtn = card.querySelector('.btn-del-card');
+        if (delBtn) {
+            delBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (confirm(`Delete custom species "${seed.name}"?`)) {
+                    seedBookLibrary = seedBookLibrary.filter(s => s.id !== seed.id);
+                    saveSeedBookLibrary();
+                    if (activeSeedId === seed.id) {
+                        activeSeedId = seedBookLibrary[0].id;
+                        customSeedConfig = JSON.parse(JSON.stringify(seedBookLibrary[0]));
+                    }
+                    renderSeedBookGrid();
+                }
+            });
+        }
+
+        grid.appendChild(card);
+    });
 }

@@ -120,15 +120,15 @@ function worldToScreen(wx, wy) {
 // NODE RENDERING
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Indices: 0=Photo, 1=Vascular, 2=Motile, 3=Defense, 4=Storage, 5=Root, 6=Structure, 7=Sensing
+// Indices: 0=Photo, 1=Branch, 2=Motile, 3=Defense, 4=Storage, 5=Root, 6=Seed, 7=Sensing
 const TRAIT_COLORS = [
-    [34, 197, 94],   // 0: Photo (Green)
-    [161, 98, 7],    // 1: Vascular (Light Brown)
-    [234, 179, 8],   // 2: Motile (Yellow)
-    [239, 68, 68],   // 3: Defense (Red)
-    [254, 243, 199], // 4: Storage (Creme)
+    [34, 197, 94],   // 0: Photo (Leaf Green)
+    [161, 98, 7],    // 1: Branch (Wood Brown)
+    [234, 179, 8],   // 2: Motile (Amber Yellow)
+    [239, 68, 68],   // 3: Defense (Crimson Red)
+    [254, 243, 199], // 4: Storage (Cream White)
     [37, 99, 235],   // 5: Root (Deep Blue)
-    [82, 82, 91],    // 6: Structure (Dark Grey)
+    [236, 72, 153],  // 6: Seed (Rose Pink)
     [168, 85, 247]   // 7: Sensing (Purple)
 ];
 
@@ -162,6 +162,9 @@ function drawNodes() {
             drawConnectorFlowParticles(n, n.parentNode, connector);
         }
     }
+
+    // ── 8-Signal Visualizer Overlays (Phase 4) ──────────────────────────────
+    drawSignalOverlays();
 
     // ── Draw Nodes ──────────────────────────────────────────────────────────
     for (let n of nodes) {
@@ -303,6 +306,12 @@ function drawNodes() {
             textSize(10 / camZoom);
             textAlign(LEFT, CENTER);
             let txt = `ID: ${n.id}\nΨw: ${nf(n.getWaterPotential(), 1, 2)}\nΨs: ${nf(n.getSugarPotential(), 1, 2)}\nTur: ${nf(n.turgor, 1, 2)}\nStr: ${nf(n.stress, 1, 2)}`;
+            if (envParams.showSignals && typeof getDominantReceivedSignal === 'function') {
+                let domSig = getDominantReceivedSignal(n);
+                if (domSig.value > 0.01) {
+                    txt += `\nSig: ${domSig.name} (${nf(domSig.value, 1, 2)})`;
+                }
+            }
             text(txt, n.x + visualSize + 4 / camZoom, n.y);
         }
     }
@@ -478,4 +487,71 @@ function drawFlowDots(x1, y1, x2, y2, ox, oy, direction, flowRate, col, len) {
         circle(px, py, dotSize * 2);
     }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 8-SIGNAL VISUALIZER OVERLAYS (Phase 4)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Renders glowing signal halos around nodes when Signal Overlay is enabled.
+ */
+function drawSignalOverlays() {
+    if (!envParams.showSignals || typeof nodes === 'undefined') return;
+
+    let isAll = (envParams.signalChannel === 'all');
+    let targetChannel = isAll ? -1 : parseInt(envParams.signalChannel);
+
+    for (let n of nodes) {
+        if (!n.alive) continue;
+
+        let visualSize = n.size * lerp(0.7, 1.0, n.turgor);
+
+        if (isAll) {
+            // Render composite signals for all channels where received > 0.04
+            for (let i = 0; i < 8; i++) {
+                let sig = n.receivedSignals[i];
+                if (sig > 0.04) {
+                    let col = (typeof SIGNAL_COLORS !== 'undefined') ? SIGNAL_COLORS[i] : TRAIT_COLORS[i];
+                    let pulse = Math.sin(simTickCount * 0.04 + i * 0.8 + n.id) * 2.0;
+                    let haloRadius = visualSize + sig * (visualSize * 1.5 + 12);
+
+                    // Soft outer aura
+                    noStroke();
+                    fill(col[0], col[1], col[2], sig * 55);
+                    circle(n.x, n.y, (haloRadius + pulse) * 2);
+
+                    // Inner border ring
+                    stroke(col[0], col[1], col[2], sig * 110);
+                    strokeWeight(1 / camZoom);
+                    noFill();
+                    circle(n.x, n.y, (haloRadius + pulse) * 1.6);
+                }
+            }
+        } else if (!isNaN(targetChannel) && targetChannel >= 0 && targetChannel < 8) {
+            // Render specific selected signal channel
+            let sig = n.receivedSignals[targetChannel];
+            if (sig > 0.02) {
+                let col = (typeof SIGNAL_COLORS !== 'undefined') ? SIGNAL_COLORS[targetChannel] : TRAIT_COLORS[targetChannel];
+                let pulse = Math.sin(simTickCount * 0.05 + n.id * 0.5) * 2.5;
+                let maxHalo = visualSize + sig * (visualSize * 2.2 + 18);
+
+                // Outer soft radiant aura
+                noStroke();
+                fill(col[0], col[1], col[2], sig * 75);
+                circle(n.x, n.y, (maxHalo + pulse) * 2);
+
+                // Mid glow core
+                fill(col[0], col[1], col[2], sig * 120);
+                circle(n.x, n.y, (visualSize + sig * (visualSize * 1.1 + 8)) * 2);
+
+                // Outer boundary wave ring
+                stroke(col[0], col[1], col[2], sig * 180);
+                strokeWeight(1.5 / camZoom);
+                noFill();
+                circle(n.x, n.y, (maxHalo + pulse) * 1.8);
+            }
+        }
+    }
+}
+
 

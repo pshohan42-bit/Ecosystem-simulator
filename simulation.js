@@ -35,7 +35,7 @@ function initSimulation() {
             seedSize = customSeedConfig.size;
             waterFrac = customSeedConfig.waterFrac;
             sugarFrac = customSeedConfig.sugarFrac;
-            
+
             // Apply custom genome parameters
             Object.assign(genome, customSeedConfig.genomeParams);
             genome.compileRules(customSeedConfig.instructionRules);
@@ -47,16 +47,21 @@ function initSimulation() {
             sugarFrac = 1.0;
         }
 
-        // Seed spawned anchored at center
+        // Seed spawned floating/unanchored at center (only roots anchor)
         seedNode = new Node(cx, cy, genome, seedTraits, null, 0);
-        seedNode.isAnchored = true;
+        seedNode.isAnchored = false;
         seedNode.size = seedSize;
 
         // Apply starting resource fractions based on the seed's capacity (which dynamically scales with the custom size)
         seedNode.water = seedNode.getWaterCapacity() * waterFrac;
         seedNode.sugar = seedNode.getSugarCapacity() * sugarFrac;
-        
+
         nodes.push(seedNode);
+
+        if (typeof updateAllSignalEmissions === 'function') {
+            updateAllSignalEmissions(nodes);
+            propagateAllSignals(nodes);
+        }
     }
 
     totalNodes = nodes.length;
@@ -198,6 +203,52 @@ function computeTranspiration() {
 }
 
 /**
+ * Fully severs a node from its parent, ejecting it outward without gravity
+ * and turning it into an independent autonomous root/seed node for its own plant lineage.
+ * @param {Node} n 
+ * @param {boolean} flingForce 
+ */
+function detachNode(n, flingForce = true) {
+    if (!n || !n.alive) return;
+    let p = n.parentNode;
+    if (p) {
+        // Free up slot on parent
+        for (let k in p.occupiedSlots) {
+            if (p.occupiedSlots[k] === n) {
+                delete p.occupiedSlots[k];
+            }
+        }
+        let idx = p.childNodes.indexOf(n);
+        if (idx >= 0) p.childNodes.splice(idx, 1);
+
+        if (flingForce) {
+            let dx = n.x - p.x;
+            let dy = n.y - p.y;
+            // Generate a widely scattered random ejection angle biased away from parent
+            let baseAngle = (dx !== 0 || dy !== 0) ? Math.atan2(dy, dx) : Math.random() * Math.PI * 2;
+            let randomScatter = (Math.random() - 0.5) * Math.PI * 1.6; // wide +/- 144 degree scatter
+            let flingAngle = baseAngle + randomScatter;
+
+            // Ultra-high launch speed (70 - 110 px/tick) to fling it 500-800+ pixels across the entire world canvas
+            let speed = 70.0 + Math.random() * 40.0;
+            let vx = Math.cos(flingAngle) * speed;
+            let vy = Math.sin(flingAngle) * speed;
+
+            n.px = n.x - vx;
+            n.py = n.y - vy;
+        }
+    }
+
+    n.parentNode = null;
+    n.parentSlotIndex = null;
+    n.isDetached = false; // It is now an autonomous origin seed of its own lineage
+    if (n.connector) {
+        n.connector.thickness = 0;
+        n.connector.length = 0;
+    }
+}
+
+/**
  * Simulates vascular canalization (adaptive structural growth).
  * 
  * CANALIZATION:
@@ -222,14 +273,9 @@ function updateConnectors() {
         // Clamp to genetic limits
         connector.thickness = constrain(connector.thickness, 0, n.getConnectorThicknessCap());
 
-        // If connector reaches 0 thickness, physically sever the branch
+        // If connector reaches 0 thickness, physically sever and fling the branch
         if (connector.thickness <= 0) {
-            n.isDetached = true;
-            if (n.parentNode) {
-                let idx = n.parentNode.childNodes.indexOf(n);
-                if (idx >= 0) n.parentNode.childNodes.splice(idx, 1);
-                n.parentNode = null;
-            }
+            detachNode(n, true);
         }
     }
 }
@@ -282,8 +328,7 @@ function processDecomposition() {
                 if (idx >= 0) n.parentNode.childNodes.splice(idx, 1);
             }
             for (let child of n.childNodes) {
-                child.parentNode = null;
-                child.isDetached = true;
+                detachNode(child, false);
             }
             nodes.splice(i, 1);
         }
@@ -340,11 +385,21 @@ function updateSimulation() {
         n.sugarDelta = n.sugar - prevSugar;
     }
 
-    // === STEP 2-5: TRANSPIRATION & TRANSPORT ===
+    // === STEP 2: SIGNAL RECEPTION & PROPAGATION ===
+    if (typeof propagateAllSignals === 'function') {
+        propagateAllSignals(nodes);
+    }
+
+    // === STEP 3-4: TRANSPIRATION & TRANSPORT ===
     computeTranspiration();
     computeWaterFlow();
     computeSugarFlow();
     updateConnectors();
+
+    // === STEP 5: SIGNAL EMISSION ===
+    if (typeof updateAllSignalEmissions === 'function') {
+        updateAllSignalEmissions(nodes);
+    }
 
     // === STEP 5.5: PHYSICS RESOLUTION ===
     computePhysics();
@@ -374,14 +429,21 @@ function updateSimulation() {
         let n = nodes[i];
         if (!n.alive) continue;
 
+        // If the node is currently actively building a meristem bud, let it finish construction before accepting new triggers
+        if (n.meristemBuildProgress > 0 && n.activeBuildSlot !== undefined) {
+            continue;
+        }
+
         n.wantsToGrow = false;
-        // Do NOT clear n.growBias here; if a bud is actively building, 
-        // it needs to remember its requested trait allocation.
 
         if (n.genome.compiledRules) {
             for (let rule of n.genome.compiledRules) {
                 if (rule.check(n)) {
-                    rule.execute(n); // Executes actions immediately
+                    rule.execute(n); // Executes action
+                    if (n.wantsToGrow) {
+                        // Once a growth action is queued for this tick, stop evaluating subsequent rules so they don't overwrite slot/bias
+                        break;
+                    }
                 }
             }
         }
@@ -398,9 +460,9 @@ function updateSimulation() {
         // Spawn requirements: rule activated growth flag, and size reaches maturity threshold
         let isMature = n.size >= n.getSizeCap() * n.genome.sizeMaturityThreshold;
         let isBuilding = n.meristemBuildProgress > 0 || n.activeBuildSlot !== undefined;
-        
+
         if ((n.wantsToGrow && isMature) || isBuilding) {
-            
+
             // If just starting, find a slot first
             if (n.meristemBuildProgress === 0.0 && n.activeBuildSlot === undefined) {
                 let totalSlots = n.getMeristemSlots();
@@ -460,6 +522,9 @@ function updateSimulation() {
                     let bias = n.growBias || n.genome.startingChildAllocation || fallbackBias;
                     let child = new Node(cx, cy, n.genome, bias, n, absoluteAngle);
 
+                    // Only subterranean Root organs anchor into the ground; seeds, leaves, branches float freely
+                    child.isAnchored = (child.traits[5] > 0.4);
+
                     // The parent spent resources gradually, child gets small endowment
                     child.sugar = buildCost * 0.1;
                     child.water = buildCost * 0.1;
@@ -471,7 +536,7 @@ function updateSimulation() {
                     n.childNodes.push(child);
                     nodes.push(child);
                 }
-                
+
                 // Clear triggers regardless of success or failure to find slot
                 n.wantsToGrow = false;
                 n.growTargetSlot = null;
@@ -545,10 +610,21 @@ function computePhysics() {
         n.x += vx + ax * dt * dt;
         n.y += vy + ay * dt * dt;
 
-        // Collision with world floor
-        if (n.y > WORLD_H - n.size) {
-            n.y = WORLD_H - n.size;
-            n.px = n.x + vx * 0.5; // floor friction
+        // Soft boundary reflection keeping floating nodes within the active world canvas
+        let pad = n.size + 15;
+        if (n.x < pad) {
+            n.x = pad;
+            n.px = n.x + Math.abs(vx) * 0.4;
+        } else if (n.x > WORLD_W - pad) {
+            n.x = WORLD_W - pad;
+            n.px = n.x - Math.abs(vx) * 0.4;
+        }
+        if (n.y < pad) {
+            n.y = pad;
+            n.py = n.y + Math.abs(vy) * 0.4;
+        } else if (n.y > WORLD_H - pad) {
+            n.y = WORLD_H - pad;
+            n.py = n.y - Math.abs(vy) * 0.4;
         }
     }
 
@@ -623,11 +699,7 @@ function computePhysics() {
 
             // Tension failure check: snaps connector if stretched too far
             if (Math.abs(dist - restLength) > restLength * 1.5) {
-                n.isDetached = true;
-                // Remove reference from parent slot registry
-                for (let k in p.occupiedSlots) {
-                    if (p.occupiedSlots[k] === n) delete p.occupiedSlots[k];
-                }
+                detachNode(n, true);
             }
         }
 
@@ -745,4 +817,9 @@ function spawnTestChain() {
 
     seedNode = vascLower;
     totalNodes = nodes.length;
+
+    if (typeof updateAllSignalEmissions === 'function') {
+        updateAllSignalEmissions(nodes);
+        propagateAllSignals(nodes);
+    }
 }

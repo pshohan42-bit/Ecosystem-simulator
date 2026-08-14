@@ -18,8 +18,10 @@
 | **Visual Rendering System** | ✅ Done | Dominant trait coloring from 8 palette hues, turgor ring, sugar core dot, age factor, stress desaturation, wilting effect, transpiration/decomposition particles, dual-channel animated flow dots (cyan water / amber sugar), ghost creation preview, delete crosshairs ([renderer.js](file:///d:/Workspace/Ecosystem%20simulator/renderer.js)) |
 | **Data-Driven Rule Compiler** | 🟡 Partial | JSON condition/action trees compiled into native JS arrow functions at birth. Supports `VAR`, `ENV`, and partial `SIGNAL` conditions; actions: `DIE`, `GROW_MERISTEM`, `ADJUST_PROPERTY` ([genome.js](file:///d:/Workspace/Ecosystem%20simulator/genome.js)) |
 | **UI, Floating Inspector & Live Graphing** | ✅ Done | Header HUD (FPS, Tick, Nodes, Time), speed controller (0.5× to 10×, pause, step), draggable/pinnable inspector window, 7-series Canvas 2D live rolling graph recorder ([ui.js](file:///d:/Workspace/Ecosystem%20simulator/ui.js)) |
-| **Interactive Tools & Seed Creator** | ✅ Done | Select/Drag tool, Create tool with custom traits, Delete tool, full Seed Creator modal workspace with Trait Editor, Physiological Constants, and Visual/JSON Rule Editor ([seed_creator.js](file:///d:/Workspace/Ecosystem%20simulator/seed_creator.js)) |
-| **8-Signal Network Engine** | ❌ Pending | [signals.js](file:///d:/Workspace/Ecosystem%20simulator/signals.js) is currently a stub. Signal emission, connector propagation, and distance decay need to be active in the tick loop. |
+| **Seed Book & Species Library** | ✅ Done | 8 AI-written preset species, persistent `localStorage` custom species library, search/category filtering, card grid with mini-trait bars, Save Custom Seed modal dialog, JSON import/export, and spawner integration ([seed_creator.js](file:///d:/Workspace/Ecosystem%20simulator/seed_creator.js)) |
+| **Universal Physics & Strategy Matrix** | ✅ Done | Anti-cheating universal physical scaling matrix (`traitWeights`) and physical constraints isolated in `WorldGenome` ([world_genome.js](file:///d:/Workspace/Ecosystem%20simulator/world_genome.js), [node.js](file:///d:/Workspace/Ecosystem%20simulator/node.js)) |
+| **Final Gene JSON & Two-Way Sync** | ✅ Done | Bidirectional real-time JSON editor syncing workspace sliders/rules with raw genome JSON ([seed_creator.js](file:///d:/Workspace/Ecosystem%20simulator/seed_creator.js), [index.html](file:///d:/Workspace/Ecosystem%20simulator/index.html)) |
+| **8-Signal Network Engine** | ✅ Done | 8-channel emission, connector propagation, exponential distance decay, rule compiler lookup, and glowing visualizer overlay ([signals.js](file:///d:/Workspace/Ecosystem%20simulator/signals.js)) |
 | **Mutation & Evolutionary Lineages** | ❌ Pending | [mutation.js](file:///d:/Workspace/Ecosystem%20simulator/mutation.js) is currently a stub. Genetic variation at birth, detachment/seed dispersal, and lineage tracking need to be wired. |
 
 ---
@@ -121,23 +123,23 @@
 **Goal:** Nodes emit, receive, and transport 8 distinct biochemical/electrical signals.
 
 ### Tasks
-- [ ] **4.1 — Signal Emission (`signals.js` / tick step):**
+- [x] **4.1 — Signal Emission (`signals.js` / tick step):**
   ```javascript
   emittedSignals[axis] = traits[axis] * genome.signalEmissionRate[axis];
   ```
-- [ ] **4.2 — Signal Reception & Network Propagation:**
+- [x] **4.2 — Signal Reception & Network Propagation:**
   - Propagate signals across the connector network to immediate parent and child neighbors.
   - Apply exponential distance and decay attenuation parameterized by `signalDecayRate[axis]` and `signalRange[axis]`.
   ```javascript
   receivedSignals[axis] = Σ (neighbor.emittedSignals[axis] * decay(dist, signalDecayRate[axis]))
   ```
-- [ ] **4.3 — Rule Engine Integration:**
-  - Wire `node.receivedSignals[axis]` into rule condition evaluators (`SIGNAL` type and relative signal comparisons `signal[A] > signal[B]`).
-- [ ] **4.4 — Signal Visualization Overlays:**
+- [x] **4.3 — Rule Engine Integration:**
+  - Wire `node.receivedSignals[axis]` into rule condition evaluators (`SIGNAL` type, indexed and named channel lookup).
+- [x] **4.4 — Signal Visualization Overlays:**
   - Toggle-able visual halos/glows showing signal gradient intensities across the organism.
   - Dropdown selector to choose active signal channel to view (e.g. `fluid_absorption` gradient vs `light_response` gradient).
 
-### ✅ Test Checkpoint
+### ✅ Test Checkpoint Passed
 > Create a test chain. High `fluid_absorption` at the base broadcasts a strong blue signal upward; high `light_response` at the top broadcasts a green signal downward. Middle nodes register both signals simultaneously in the inspector and visual overlay.
 
 ---

@@ -19,6 +19,8 @@ let envParams = {
     showLight: true,
     showClouds: true,
     showFieldValues: true,  // Show field values when zoomed in
+    showSignals: false,     // Toggle 8-signal visualizer overlay
+    signalChannel: 'all',   // Active signal channel to visualize: 'all' or 0..7
     waterMaxCapacity: 8.0,  // Increased ground water capacity for realistic root absorption
     waterRegen: 0.001,
     waterIntensity: 1.0,

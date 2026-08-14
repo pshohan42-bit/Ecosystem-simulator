@@ -55,6 +55,11 @@ class Genome {
         // === METABOLIC BASES ===
         this.baseRespirationRate = 0.002; // Base respiration cost per unit of size per tick
 
+        // === 8-SIGNAL PARAMETERS (Phase 4) ===
+        this.signalEmissionRate = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]; // Rate at which trait allocation broadcasts signals
+        this.signalDecayRate    = [0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015]; // Exponential spatial decay per unit distance
+        this.signalRange        = [250, 250, 250, 250, 250, 250, 250, 250]; // Maximum propagation distance
+
         // === RULE ENGINE CONFIGURATION ===
         this.mutationRate = 0.05;   // Probability that a child's rule will mutate at birth
         this.instructionRules = []; // Array storing raw JSON data representation of rules
@@ -106,7 +111,10 @@ class Genome {
      * Executing native functions in a loop is order-of-magnitude faster than
      * parsing or interpreting JSON strings during every tick.
      */
-    compileRules() {
+    compileRules(rules) {
+        if (rules && Array.isArray(rules)) {
+            this.instructionRules = JSON.parse(JSON.stringify(rules));
+        }
         this.compiledRules = [];
         for (let ruleData of this.instructionRules) {
             // Compile every condition in the rule into an array of functions
@@ -161,6 +169,25 @@ class Genome {
             };
         }
 
+        // === SIGNAL CHANNEL RESOLVER ===
+        let parseSignalChannel = (key) => {
+            if (typeof key === 'number') return key;
+            let num = parseInt(key);
+            if (!isNaN(num)) return num;
+            let map = {
+                'photo': 0, 'leaf': 0, 'light': 0, 'light_response': 0,
+                'branch': 1, 'stem': 1, 'wood': 1, 'vascular': 1, 'transport': 1, 'transport_capacity': 1,
+                'motile': 2, 'mobility': 2, 'flex': 2,
+                'defense': 3, 'armor': 3, 'toxin': 3,
+                'storage': 4, 'bulb': 4,
+                'root': 5, 'ground': 5, 'fluid': 5, 'fluid_absorption': 5,
+                'seed': 6, 'fruit': 6, 'reproduction': 6, 'structure': 6, 'rigidity': 6, 'structural_investment': 6,
+                'sensing': 7, 'sensor': 7, 'signal_sensitivity': 7, 'hormones': 7
+            };
+            let lower = (key || '').toString().toLowerCase();
+            return map[lower] !== undefined ? map[lower] : 0;
+        };
+
         // === VALUE RESOLVER (LEFT SIDE) ===
         // Evaluates where the node needs to look to grab the left variable
         let getLeft = (node) => {
@@ -170,7 +197,10 @@ class Genome {
                 // Future expansion: env.water, env.nutrients
                 return 0;
             }
-            if (cond.type === "SIGNAL") return node.receivedSignals[cond.left];
+            if (cond.type === "SIGNAL") {
+                let ch = parseSignalChannel(cond.left);
+                return (node.receivedSignals && node.receivedSignals[ch] !== undefined) ? node.receivedSignals[ch] : 0;
+            }
             return 0;
         };
 
@@ -180,7 +210,10 @@ class Genome {
             if (typeof cond.right === 'number') return cond.right;
             if (typeof cond.right === 'object') {
                 if (cond.right.type === "VAR") return node[cond.right.left];
-                if (cond.right.type === "SIGNAL") return node.receivedSignals[cond.right.left];
+                if (cond.right.type === "SIGNAL") {
+                    let ch = parseSignalChannel(cond.right.left);
+                    return (node.receivedSignals && node.receivedSignals[ch] !== undefined) ? node.receivedSignals[ch] : 0;
+                }
                 if (cond.right.type === "ENV") {
                     if (cond.right.left === "light" && typeof getLightAt === 'function') return getLightAt(node.x, node.y);
                     return 0;
@@ -207,6 +240,22 @@ class Genome {
         // === TERM: DIE ===
         if (act.type === "DIE") {
             return (n) => { n.alive = false; };
+        }
+
+        // === DETACH: SEVER FROM PARENT & FLING OUTWARD ===
+        if (act.type === "DETACH") {
+            return (n) => {
+                if (typeof detachNode === 'function') {
+                    detachNode(n, true);
+                } else if (n.parentNode) {
+                    let p = n.parentNode;
+                    let idx = p.childNodes.indexOf(n);
+                    if (idx >= 0) p.childNodes.splice(idx, 1);
+                    n.parentNode = null;
+                    n.isDetached = false;
+                    if (n.connector) n.connector.thickness = 0;
+                }
+            };
         }
 
         // === GROW: SPAWN MERISTEM ===

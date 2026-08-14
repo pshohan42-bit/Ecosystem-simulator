@@ -164,8 +164,12 @@ function deleteNode(n) {
     
     // Sever connector links for children, orphaning them to become free floating nodes
     for (let child of n.childNodes) {
-        child.parentNode = null;
-        child.isDetached = true;
+        if (typeof detachNode === 'function') {
+            detachNode(child, true);
+        } else {
+            child.parentNode = null;
+            child.isDetached = false;
+        }
     }
     
     // Reset selected inspector references
