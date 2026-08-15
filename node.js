@@ -39,6 +39,8 @@ class Node {
         // === GENOME & TRAITS ===
         this.genome = genome;
         this.traits = traitMatrix; // Immutable birth allocation of metabolic functions
+        this.generation = parentNode ? (parentNode.generation || 1) : 1;
+        this.mutationLog = []; // Human-readable mutation history log vs parent
 
         // === PHYSICAL PHYSIOLOGY ===
         // Nodes start tiny if they branch from a parent (budding), but the initial seed starts mature.
@@ -175,6 +177,25 @@ class Node {
      */
     get isFree() {
         return this.parentNode === null ? 1 : 0;
+    }
+
+    /**
+     * Calculates the maximum natural lifespan in ticks based on tissue specialization.
+     * Seeds and woody structures live longer; active foliage has natural turnover.
+     * @returns {number}
+     */
+    getMaxAge() {
+        let base = (this.genome && typeof this.genome.maxAge === 'number') ? this.genome.maxAge : 25000;
+        // Free seeds (unattached): Dormant embryo protection (3x longer until germinated)
+        if (this.traits[6] > 0.40 && !this.parentNode) return base * 3.0;
+        // Wood / Branch structural nodes: Form persistent trunks (1.6x)
+        if (this.traits[1] > 0.40) return base * 1.6;
+        // Storage tubers: High starch/water banks (2.0x)
+        if (this.traits[4] > 0.40) return base * 2.0;
+        // Subterranean roots: Enduring ground anchors (1.4x)
+        if (this.traits[5] > 0.40) return base * 1.4;
+        // Active leaves: Seasonal turnover (0.9x)
+        return base * 0.9;
     }
 
     /**

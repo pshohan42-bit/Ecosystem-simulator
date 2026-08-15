@@ -98,6 +98,18 @@
                         <button class="speed-btn" data-speed="10" title="10x Speed">10x</button>
                     </div>
                 </div>
+
+                <!-- Workspace Quick Nav -->
+                <div style="display: flex; gap: 6px; align-items: center;">
+                    <button class="toggle-btn" id="btn-top-open-seedbook"
+                        style="background: rgba(56,189,248,0.12); color: var(--accent); border-color: rgba(56,189,248,0.3); font-weight:600;">
+                        📖 Seed Book
+                    </button>
+                    <button class="toggle-btn" id="btn-top-open-tree"
+                        style="background: rgba(192,132,252,0.12); color: #c084fc; border-color: rgba(192,132,252,0.3); font-weight:600;">
+                        🌳 Tree of Species
+                    </button>
+                </div>
             </div>
 
             <!-- Floating Node Inspector Window -->
@@ -440,6 +452,26 @@
                 </div>
             </div>
 
+            <!-- Floating Tree of Species (Phylogeny Workspace) Window -->
+            <div class="floating-window hidden" id="species-tree-window"
+                style="width: 820px; height: 650px; top: 50px; left: 340px; right: auto; bottom: auto; display: flex; flex-direction: column; z-index: 105;">
+                <div class="floating-window-header" id="species-tree-header"
+                    style="background: rgba(192, 132, 252, 0.08); display:flex; justify-content:space-between; align-items:center;">
+                    <span class="floating-window-title" id="species-tree-title">🌳 Tree of Species & Lineage
+                        Phylogeny</span>
+                    <div class="floating-window-controls" style="display:flex; gap:6px;">
+                        <button class="floating-btn" id="btn-species-tree-refresh" title="Refresh Tree"
+                            style="font-size:0.7rem; padding:2px 8px;">🔄 Refresh</button>
+                        <button class="floating-btn close" id="btn-species-tree-close" title="Close Window">✕</button>
+                    </div>
+                </div>
+
+                <div class="floating-window-content" id="species-tree-content"
+                    style="flex: 1; overflow-y: hidden; padding: 14px; max-height: none; display: flex; flex-direction: column;">
+                    <!-- Dynamically populated by SpeciesRegistry.renderWorkspace() -->
+                </div>
+            </div>
+
             <!-- Hidden file input for JSON import -->
             <input type="file" id="input-seed-file-import" accept=".json" style="display:none;">
         </div>
@@ -468,11 +500,16 @@
                                 ↺ Reset
                             </button>
                         </div>
-                        <div style="margin-top: 6px;">
+                        <div style="display:flex; flex-direction:column; gap:6px; margin-top: 6px;">
                             <button class="btn btn-secondary" id="btn-seed-creator"
                                 title="Browse Seed Book library and design custom species"
                                 style="width: 100%; border: 1px solid var(--border-glass); background: rgba(56,189,248,0.08); color:var(--accent); font-weight:600;">
                                 📖 Seed Book & Workspace
+                            </button>
+                            <button class="btn btn-secondary" id="btn-tree-of-species"
+                                title="View real-time phylogenetic lineage tree, living populations, and evolutionary statistics"
+                                style="width: 100%; border: 1px solid rgba(192, 132, 252, 0.3); background: rgba(192, 132, 252, 0.08); color:#c084fc; font-weight:600;">
+                                🌳 Tree of Species (Phylogeny)
                             </button>
                         </div>
                     </div>
@@ -608,21 +645,37 @@
                     <div class="section-content">
                         <div class="slider-group">
                             <label>
-                                <span>Regen Rate</span>
-                                <span id="val-water-regen">0.5</span>
+                                <span>Ground Storage (Max Cap)</span>
+                                <span id="val-water-capacity" style="color: #38bdf8; font-weight:600;">120.0</span>
                             </label>
-                            <input type="range" id="sl-water-regen" min="0" max="1" step="0.01" value="0.5">
+                            <input type="range" id="sl-water-capacity" min="10" max="250" step="5" value="120">
                         </div>
 
-                        <div class="slider-group">
+                        <div class="slider-group" style="margin-top: 6px;">
+                            <label>
+                                <span>Replenishment (Regen)</span>
+                                <span id="val-water-regen" style="color: #38bdf8; font-weight:600;">0.00400</span>
+                            </label>
+                            <input type="range" id="sl-water-regen" min="0" max="0.01" step="0.0002" value="0.0040">
+                        </div>
+
+                        <div class="slider-group" style="margin-top: 6px;">
+                            <label>
+                                <span>Diffusion Rate</span>
+                                <span id="val-water-diffusion">0.50</span>
+                            </label>
+                            <input type="range" id="sl-water-diffusion" min="0" max="1.0" step="0.02" value="0.50">
+                        </div>
+
+                        <div class="slider-group" style="margin-top: 6px;">
                             <label>
                                 <span>Intensity</span>
                                 <span id="val-water-intensity">1.0</span>
                             </label>
-                            <input type="range" id="sl-water-intensity" min="0" max="1" step="0.01" value="1.0">
+                            <input type="range" id="sl-water-intensity" min="0" max="1" step="0.05" value="1.0">
                         </div>
 
-                        <div class="slider-group">
+                        <div class="slider-group" style="margin-top: 6px;">
                             <label>
                                 <span>Noise Scale</span>
                                 <span id="val-water-scale">2.5</span>
@@ -630,7 +683,7 @@
                             <input type="range" id="sl-water-scale" min="0.5" max="10.0" step="0.1" value="2.5">
                         </div>
 
-                        <div class="slider-group">
+                        <div class="slider-group" style="margin-top: 6px;">
                             <label>
                                 <span>Contrast</span>
                                 <span id="val-water-contrast">1.8</span>
@@ -739,6 +792,52 @@
                     </div>
                 </details>
 
+                <!-- 🧬 Evolution & Mutation Section -->
+                <details class="panel-section" open>
+                    <summary class="section-header-flex">
+                        <h3>🧬 Evolution & Mutation</h3>
+                        <button class="toggle-btn on" id="toggle-mutation">ON</button>
+                    </summary>
+                    <div class="section-content">
+                        <div class="slider-group">
+                            <label>
+                                <span>Reproduction Mutation Rate</span>
+                                <span id="val-mut-rate" style="color: #c084fc; font-weight:600;">25%</span>
+                            </label>
+                            <input type="range" id="sl-mut-rate" min="0" max="100" step="5" value="25">
+                        </div>
+
+                        <div class="slider-group" style="margin-top: 8px;">
+                            <label>
+                                <span>Trait Vector Drift (σ)</span>
+                                <span id="val-mut-trait-drift">0.04</span>
+                            </label>
+                            <input type="range" id="sl-mut-trait-drift" min="0.01" max="0.15" step="0.01" value="0.04">
+                        </div>
+
+                        <div class="slider-group" style="margin-top: 8px;">
+                            <label>
+                                <span>Rule Mutation Chance</span>
+                                <span id="val-mut-rule-chance">45%</span>
+                            </label>
+                            <input type="range" id="sl-mut-rule-chance" min="0" max="100" step="5" value="45">
+                        </div>
+
+                        <div class="slider-group" style="margin-top: 8px;">
+                            <label>
+                                <span>Base Lifespan (Ticks)</span>
+                                <span id="val-mut-lifespan" style="color: #38bdf8; font-weight:600;">25,000</span>
+                            </label>
+                            <input type="range" id="sl-mut-lifespan" min="5000" max="60000" step="2500" value="25000">
+                        </div>
+
+                        <div style="font-size: 0.65rem; color: var(--text-muted); margin-top: 6px; line-height: 1.3;">
+                            Each mutated seed records its genetic diffs vs parent. Click any node to inspect its
+                            evolutionary mutations.
+                        </div>
+                    </div>
+                </details>
+
                 <details class="panel-section" open>
                     <summary class="section-header-flex">
                         <h3>Node Graph</h3>
@@ -773,6 +872,7 @@
     <script src="simulation.js"></script>
     <script src="renderer.js"></script>
     <script src="mutation.js"></script>
+    <script src="species_tree.js"></script>
     <script src="ui.js"></script>
     <script src="seed_creator.js"></script>
     <script src="app.js"></script>

@@ -38,11 +38,9 @@ function draw() {
 
     let dt = deltaTime * 0.001; // elapsed frame time in seconds
     
-    // environment.js: moves cloud paths, changes wind
-    // Speed up day/night cycle and environment proportionally
-    let envDt = dt;
-    if (!simIsPaused) envDt *= simSpeedMultiplier;
-    updateEnvironment(envDt);
+    // environment.js: advances day/night, clouds, water replenishment in 1:1 lockstep with simulation speed
+    let tickMult = !simIsPaused ? simSpeedMultiplier : 0;
+    updateEnvironment(dt, tickMult);
     
     // --- MULTI-TICK SPEED SYSTEM ---
     // Runs multiple simulation ticks per frame to speed up plant growth.

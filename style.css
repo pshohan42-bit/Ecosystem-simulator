@@ -1089,6 +1089,26 @@ canvas:active {
     margin-top: 6px;
 }
 
+/* Tree of Species Cladogram Styles */
+.clade-card:hover {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(192, 132, 252, 0.3) !important;
+}
+
+.clade-card.selected {
+    background: rgba(192, 132, 252, 0.12) !important;
+    border-color: var(--accent-glow, #c084fc) !important;
+    box-shadow: 0 0 12px rgba(192, 132, 252, 0.15);
+}
+
+.tree-scroll-container::-webkit-scrollbar {
+    width: 5px;
+}
+.tree-scroll-container::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+}
+
 
 
 

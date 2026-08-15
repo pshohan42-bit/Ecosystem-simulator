@@ -18,12 +18,12 @@ const DEFAULT_SEED_BOOK = [
         name: "Seed-1 (Pioneer Seed)",
         icon: "🌰",
         category: "Pioneer",
-        author: "User",
-        description: "Small pioneer seed with 50% Seed trait allocation. Engineered with minimal photosynthetic maintenance (10% Photo), deep anchoring (5% Root), starch/fluid reserve (35% Storage), and signal-coordinated embryonic germination.",
+        author: "Antigravity AI",
+        description: "Balanced colonizer with 50% Seed, 35% Storage, 10% Photo, and 5% Root. Sprouts anchoring subterranean roots and photosynthetic blades, building lateral branches that sprout roots and bud seeds.",
         size: 6.0,
         waterFrac: 1.0,
         sugarFrac: 1.0,
-        traits: [0.10, 0.0, 0.0, 0.0, 0.35, 0.05, 0.50, 0.0], // Photo: 0.10, Branch: 0, Mot: 0, Def: 0, Storage: 0.35, Root: 0.05, Seed: 0.50, Sense: 0
+        traits: [0.10, 0.0, 0.0, 0.0, 0.35, 0.05, 0.50, 0.0],
         genomeParams: {
             sizeMaturityThreshold: 0.30,
             hydraulicConductivity: 1.0,
@@ -31,13 +31,14 @@ const DEFAULT_SEED_BOOK = [
             transpirationRate: 0.003,
             canalizationRate: 0.03,
             connectorDecayRate: 0.0008,
+            maxAge: 26000,
             signalEmissionRate: [1.0, 1.0, 1.0, 1.0, 1.0, 1.2, 1.2, 1.0],
             signalDecayRate: [0.015, 0.015, 0.015, 0.015, 0.010, 0.012, 0.012, 0.015],
             signalRange: [250, 250, 250, 250, 300, 280, 300, 250],
             slotFiringOrder: [0, 2, 1, 5, 4]
         },
         instructionRules: [
-            // Rule 1: If seed on branch matures in size (sizeRatio > 0.65) and 1/3 reservoirs filled (sugarRatio > 0.33, waterRatio > 0.33) -> DETACH
+            // Rule 1: Mature attached seed detaches with explosive fling
             {
                 conditions: [
                     { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
@@ -46,390 +47,464 @@ const DEFAULT_SEED_BOOK = [
                     { op: "GT", type: "VAR", left: "sugarRatio", right: 0.33 },
                     { op: "GT", type: "VAR", left: "waterRatio", right: 0.33 }
                 ],
-                actions: [
-                    { type: "DETACH" }
-                ]
+                actions: [{ type: "DETACH" }]
             },
-            // Rule 2: If free seed, and no root signal -> create root meristem
+            // Rule 2: Free seed sprouts primary root
             {
                 conditions: [
                     { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
                     { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
                     { op: "LT", type: "SIGNAL", left: "root", right: 0.10 }
                 ],
-                actions: [
-                    { type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] }
-                ]
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] }]
             },
-            // Rule 3: If free seed, and no leaf signal -> create leaf meristem
+            // Rule 3: Free seed sprouts photosynthetic leaf
             {
                 conditions: [
                     { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
                     { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
                     { op: "LT", type: "SIGNAL", left: "photo", right: 0.10 }
                 ],
-                actions: [
-                    { type: "GROW_MERISTEM", slot: 0, bias: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }
-                ]
+                actions: [{ type: "GROW_MERISTEM", slot: 0, bias: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }]
             },
-            // Rule 4: If free seed, root & leaf signals present and resources adequate -> produce branch meristem
+            // Rule 4: Free seed with active signals sprouts vascular branch
             {
                 conditions: [
                     { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
                     { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
-                    { op: "GT", type: "SIGNAL", left: "root", right: 0.15 },
-                    { op: "GT", type: "SIGNAL", left: "photo", right: 0.15 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.50 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.50 }
+                    { op: "GT", type: "SIGNAL", left: "root", right: 0.10 },
+                    { op: "GT", type: "SIGNAL", left: "photo", right: 0.10 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.40 }
                 ],
-                actions: [
-                    { type: "GROW_MERISTEM", slot: 1, bias: [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }
-                ]
+                actions: [{ type: "GROW_MERISTEM", slot: 1, bias: [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }]
             },
-            // Rule 5: If branch, leaf signal is small and sugar going down -> create leaf
+            // Rule 5: Branch grows solar leaf
             {
                 conditions: [
                     { op: "GT", type: "VAR", left: "traitBranch", right: 0.40 },
                     { op: "LT", type: "SIGNAL", left: "photo", right: 0.25 },
-                    { op: "LT", type: "VAR", left: "sugarRatio", right: 0.50 }
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.25 }
                 ],
-                actions: [
-                    { type: "GROW_MERISTEM", slot: 0, bias: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }
-                ]
+                actions: [{ type: "GROW_MERISTEM", slot: 0, bias: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }]
             },
-            // Rule 6: If branch, root signal is low and water going down -> create root
+            // Rule 6: Branch grows adventitious anchor root
             {
                 conditions: [
                     { op: "GT", type: "VAR", left: "traitBranch", right: 0.40 },
-                    { op: "LT", type: "SIGNAL", left: "root", right: 0.25 },
-                    { op: "LT", type: "VAR", left: "waterRatio", right: 0.50 }
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.30 }
                 ],
-                actions: [
-                    { type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] }
-                ]
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.10, 0.90, 0.0, 0.0] }]
             },
-            // Rule 7: If branch, resources are adequate and increasing -> create seed
+            // Rule 7: Branch produces reproductive seed when resources abundant
             {
                 conditions: [
                     { op: "GT", type: "VAR", left: "traitBranch", right: 0.40 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.65 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.65 }
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.60 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.60 }
                 ],
-                actions: [
-                    { type: "GROW_MERISTEM", slot: 4, bias: [0.10, 0.0, 0.0, 0.0, 0.35, 0.05, 0.50, 0.0] }
-                ]
+                actions: [{ type: "GROW_MERISTEM", slot: 4, bias: [0.10, 0.0, 0.0, 0.0, 0.35, 0.05, 0.50, 0.0] }]
             },
-            // Rule 8: If root, water level going down and environment water low -> create root
+            // Rule 8: Root creates secondary lateral branching roots
             {
                 conditions: [
                     { op: "GT", type: "VAR", left: "traitRoot", right: 0.40 },
-                    { op: "LT", type: "VAR", left: "waterRatio", right: 0.40 }
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.15 }
                 ],
-                actions: [
-                    { type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] }
-                ]
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.10, 0.90, 0.0, 0.0] }]
             }
         ]
     },
     {
-        id: "canopy_sun_seeker",
+        id: "desert_succulent",
+        name: "Arid Succulent Seed",
+        icon: "🌵",
+        category: "Arid",
+        author: "Antigravity AI",
+        description: "Drought and heat specialist with 50% Seed and 40% Storage. Features low transpiration, massive fluid storage tubers, and extensive lateral roots.",
+        size: 6.0,
+        waterFrac: 1.0,
+        sugarFrac: 1.0,
+        traits: [0.05, 0.0, 0.0, 0.0, 0.40, 0.05, 0.50, 0.0],
+        genomeParams: {
+            sizeMaturityThreshold: 0.35,
+            hydraulicConductivity: 1.4,
+            sugarConductivity: 0.8,
+            transpirationRate: 0.0015,
+            canalizationRate: 0.02,
+            connectorDecayRate: 0.0004,
+            maxAge: 34000,
+            signalEmissionRate: [0.8, 1.0, 1.0, 1.0, 1.5, 1.2, 1.0, 1.0],
+            signalDecayRate: [0.015, 0.015, 0.015, 0.015, 0.008, 0.010, 0.015, 0.015],
+            signalRange: [200, 250, 250, 250, 350, 300, 250, 250],
+            slotFiringOrder: [0, 2, 4, 1, 5]
+        },
+        instructionRules: [
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 1 },
+                    { op: "GT", type: "VAR", left: "sizeRatio", right: 0.65 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.33 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.33 }
+                ],
+                actions: [{ type: "DETACH" }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "LT", type: "SIGNAL", left: "root", right: 0.10 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.10, 0.90, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.40 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 1, bias: [0.05, 0.05, 0.0, 0.0, 0.85, 0.05, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitStorage", right: 0.40 },
+                    { op: "LT", type: "SIGNAL", left: "photo", right: 0.15 },
+                    { op: "GT", type: "ENV", left: "light", right: 0.40 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 0, bias: [0.90, 0.0, 0.0, 0.0, 0.10, 0.0, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitStorage", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.30 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.10, 0.90, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitRoot", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.15 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.10, 0.90, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitStorage", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.60 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.60 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 4, bias: [0.05, 0.0, 0.0, 0.0, 0.40, 0.05, 0.50, 0.0] }]
+            }
+        ]
+    },
+    {
+        id: "canopy_tree",
         name: "Canopy Sun-Seeker",
         icon: "🌳",
         category: "Tree",
         author: "Antigravity AI",
-        description: "Arboreal pioneer built for vertical light competition. Develops reinforced Branch structural trunks that branch into broad solar-harvesting leaf canopies and deep anchor roots.",
-        size: 14,
+        description: "Vertical light competitor with 50% Seed, 25% Storage, and 15% Photo. Builds thick structural trunk columns anchored by wide subterranean roots.",
+        size: 6.0,
         waterFrac: 1.0,
         sugarFrac: 1.0,
-        traits: [0.45, 0.25, 0.0, 0.0, 0.05, 0.15, 0.10, 0.0], // Photo, Branch, Mot, Def, Stor, Root, Seed, Sense
+        traits: [0.15, 0.05, 0.0, 0.0, 0.25, 0.05, 0.50, 0.0],
         genomeParams: {
-            sizeMaturityThreshold: 0.75,
-            hydraulicConductivity: 1.0,
+            sizeMaturityThreshold: 0.30,
+            hydraulicConductivity: 1.5,
             sugarConductivity: 0.7,
-            transpirationRate: 0.007,
-            canalizationRate: 0.035,
+            transpirationRate: 0.005,
+            canalizationRate: 0.045,
             connectorDecayRate: 0.0008,
-            signalEmissionRate: [1.2, 1.0, 1.0, 1.0, 1.0, 1.2, 1.0, 1.0],
-            signalDecayRate: [0.012, 0.015, 0.015, 0.015, 0.015, 0.012, 0.015, 0.015],
-            signalRange: [300, 250, 250, 250, 250, 300, 250, 250],
+            maxAge: 38000,
+            signalEmissionRate: [1.2, 1.2, 1.0, 1.0, 1.0, 1.2, 1.0, 1.0],
+            signalDecayRate: [0.012, 0.012, 0.015, 0.015, 0.015, 0.012, 0.015, 0.015],
+            signalRange: [300, 280, 250, 250, 250, 300, 250, 250],
             slotFiringOrder: [0, 1, 5, 2, 4]
         },
         instructionRules: [
             {
                 conditions: [
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.75 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.70 }
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 1 },
+                    { op: "GT", type: "VAR", left: "sizeRatio", right: 0.65 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.33 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.33 }
                 ],
-                actions: [{ type: "GROW_MERISTEM", slot: 0, bias: [0.05, 0.80, 0.0, 0.0, 0.05, 0.0, 0.10, 0.0] }]
+                actions: [{ type: "DETACH" }]
             },
             {
                 conditions: [
-                    { op: "GT", type: "ENV", left: "light", right: 0.65 },
-                    { op: "LT", type: "VAR", left: "sugarRatio", right: 0.60 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.35 }
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "LT", type: "SIGNAL", left: "root", right: 0.10 }
                 ],
-                actions: [{ type: "GROW_MERISTEM", bias: [0.85, 0.05, 0.0, 0.0, 0.05, 0.0, 0.05, 0.0] }]
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] }]
             },
             {
                 conditions: [
-                    { op: "LT", type: "VAR", left: "waterRatio", right: 0.45 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.25 }
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "GT", type: "SIGNAL", left: "root", right: 0.10 }
                 ],
-                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.05, 0.0, 0.0, 0.10, 0.80, 0.05, 0.0] }]
+                actions: [{ type: "GROW_MERISTEM", slot: 0, bias: [0.05, 0.85, 0.0, 0.0, 0.05, 0.0, 0.05, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.40 },
+                    { op: "GT", type: "ENV", left: "light", right: 0.40 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 0, bias: [0.90, 0.05, 0.0, 0.0, 0.05, 0.0, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.30 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.10, 0.90, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitRoot", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.15 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.10, 0.90, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.60 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.60 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 1, bias: [0.15, 0.05, 0.0, 0.0, 0.25, 0.05, 0.50, 0.0] }]
             }
         ]
     },
     {
-        id: "desert_xerophyte",
-        name: "Deep-Taproot Xerophyte",
-        icon: "🌵",
-        category: "Arid",
+        id: "deep_taproot",
+        name: "Deep Taproot Forager",
+        icon: "🥕",
+        category: "Subterranean",
         author: "Antigravity AI",
-        description: "Drought and heat specialist. Minimizes moisture loss with waxy cuticles while penetrating deeply into subterranean groundwater reservoirs with Branching anchor stems.",
-        size: 16,
+        description: "Subterranean moisture miner with 50% Seed, 27% Storage, and 15% Root. Continuously branches secondary and tertiary roots to feed strong shoot turgor.",
+        size: 6.0,
         waterFrac: 1.0,
         sugarFrac: 1.0,
-        traits: [0.10, 0.15, 0.0, 0.05, 0.25, 0.40, 0.05, 0.0],
+        traits: [0.08, 0.0, 0.0, 0.0, 0.27, 0.15, 0.50, 0.0],
         genomeParams: {
-            sizeMaturityThreshold: 0.70,
-            hydraulicConductivity: 1.6,
-            sugarConductivity: 0.4,
-            transpirationRate: 0.002,
-            canalizationRate: 0.025,
-            connectorDecayRate: 0.0005,
-            signalEmissionRate: [0.8, 1.0, 1.0, 1.0, 1.2, 1.5, 1.0, 1.0],
-            signalDecayRate: [0.015, 0.015, 0.015, 0.015, 0.010, 0.010, 0.015, 0.015],
-            signalRange: [200, 250, 250, 250, 300, 350, 250, 250],
-            slotFiringOrder: [2, 4, 1, 5, 0]
-        },
-        instructionRules: [
-            {
-                conditions: [
-                    { op: "LT", type: "VAR", left: "waterRatio", right: 0.70 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.20 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", bias: [0.0, 0.15, 0.0, 0.0, 0.15, 0.65, 0.05, 0.0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.85 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.60 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 0, bias: [0.10, 0.10, 0.0, 0.05, 0.70, 0.0, 0.05, 0.0] }]
-            }
-        ]
-    },
-    {
-        id: "generalist_pioneer",
-        name: "Generalist Seedling",
-        icon: "🌱",
-        category: "Balanced",
-        author: "Antigravity AI",
-        description: "Versatile and highly adaptive baseline organism. Dynamically balances root exploration and shoot photosynthesis in response to ambient conditions.",
-        size: 12,
-        waterFrac: 1.0,
-        sugarFrac: 1.0,
-        traits: [0.35, 0.20, 0.0, 0.0, 0.15, 0.25, 0.05, 0.0],
-        genomeParams: {
-            sizeMaturityThreshold: 0.80,
-            hydraulicConductivity: 0.8,
+            sizeMaturityThreshold: 0.30,
+            hydraulicConductivity: 1.8,
             sugarConductivity: 0.5,
-            transpirationRate: 0.006,
-            canalizationRate: 0.02,
-            connectorDecayRate: 0.001,
-            signalEmissionRate: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-            signalDecayRate: [0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015],
-            signalRange: [250, 250, 250, 250, 250, 250, 250, 250],
-            slotFiringOrder: [0, 1, 5, 2, 4]
+            transpirationRate: 0.003,
+            canalizationRate: 0.03,
+            connectorDecayRate: 0.0006,
+            maxAge: 30000,
+            signalEmissionRate: [0.9, 1.0, 1.0, 1.0, 1.0, 1.6, 1.0, 1.0],
+            signalDecayRate: [0.015, 0.015, 0.015, 0.015, 0.012, 0.008, 0.015, 0.015],
+            signalRange: [250, 250, 250, 250, 280, 360, 250, 250],
+            slotFiringOrder: [2, 4, 0, 1, 5]
         },
         instructionRules: [
             {
                 conditions: [
-                    { op: "LT", type: "VAR", left: "traitPhoto", right: 0.5 },
-                    { op: "LT", type: "VAR", left: "traitRoot", right: 0.5 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.8 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.8 }
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 1 },
+                    { op: "GT", type: "VAR", left: "sizeRatio", right: 0.65 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.33 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.33 }
                 ],
-                actions: [{ type: "GROW_MERISTEM", bias: [0.0, 0.85, 0.0, 0.0, 0.05, 0.0, 0.1, 0.0] }]
+                actions: [{ type: "DETACH" }]
             },
             {
                 conditions: [
-                    { op: "LT", type: "VAR", left: "sugarRatio", right: 0.5 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.3 }
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "LT", type: "SIGNAL", left: "root", right: 0.15 }
                 ],
-                actions: [{ type: "GROW_MERISTEM", bias: [0.85, 0.05, 0.0, 0.0, 0.05, 0.0, 0.05, 0.0] }]
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.10, 0.90, 0.0, 0.0] }]
             },
             {
                 conditions: [
-                    { op: "LT", type: "VAR", left: "waterRatio", right: 0.5 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.3 }
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "LT", type: "SIGNAL", left: "photo", right: 0.10 }
                 ],
-                actions: [{ type: "GROW_MERISTEM", bias: [0.0, 0.10, 0.0, 0.0, 0.1, 0.75, 0.05, 0.0] }]
+                actions: [{ type: "GROW_MERISTEM", slot: 0, bias: [0.90, 0.0, 0.0, 0.0, 0.05, 0.05, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitRoot", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.15 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.10, 0.90, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitRoot", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.35 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 4, bias: [0.0, 0.0, 0.0, 0.0, 0.10, 0.90, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.60 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.60 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 1, bias: [0.08, 0.0, 0.0, 0.0, 0.27, 0.15, 0.50, 0.0] }]
             }
         ]
     },
     {
-        id: "succulent_bulb",
-        name: "Succulent Bulb",
-        icon: "🌺",
-        category: "Storage",
+        id: "explosive_weed",
+        name: "Sporeburst Pioneer",
+        icon: "🌾",
+        category: "Pioneer",
         author: "Antigravity AI",
-        description: "Massive water and sugar storage bank with thick fleshy tissue and ultra-low maintenance respiration. Survives prolonged darkness and drought.",
-        size: 18,
+        description: "Rapid r-strategist pioneer with 60% Seed and 20% Storage. Matures early at smaller thresholds, churning out agile, fast-dispersing seeds.",
+        size: 5.0,
         waterFrac: 1.0,
         sugarFrac: 1.0,
-        traits: [0.15, 0.10, 0.0, 0.05, 0.55, 0.10, 0.05, 0.0],
+        traits: [0.12, 0.0, 0.0, 0.0, 0.20, 0.08, 0.60, 0.0],
         genomeParams: {
-            sizeMaturityThreshold: 0.85,
-            hydraulicConductivity: 0.6,
-            sugarConductivity: 0.4,
-            transpirationRate: 0.003,
-            canalizationRate: 0.015,
-            connectorDecayRate: 0.0003,
-            signalEmissionRate: [0.9, 0.8, 1.0, 1.0, 1.5, 1.0, 1.0, 1.0],
-            signalDecayRate: [0.015, 0.015, 0.015, 0.015, 0.008, 0.015, 0.015, 0.015],
-            signalRange: [200, 200, 200, 200, 350, 250, 250, 250],
-            slotFiringOrder: [0, 1, 5, 2, 4]
+            sizeMaturityThreshold: 0.22,
+            hydraulicConductivity: 1.1,
+            sugarConductivity: 0.6,
+            transpirationRate: 0.004,
+            canalizationRate: 0.035,
+            connectorDecayRate: 0.001,
+            maxAge: 20000,
+            signalEmissionRate: [1.0, 1.0, 1.0, 1.0, 1.0, 1.2, 1.5, 1.0],
+            signalDecayRate: [0.015, 0.015, 0.015, 0.015, 0.015, 0.012, 0.010, 0.015],
+            signalRange: [250, 250, 250, 250, 250, 280, 320, 250],
+            slotFiringOrder: [0, 2, 1, 4, 5]
         },
         instructionRules: [
             {
                 conditions: [
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.85 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.85 }
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 1 },
+                    { op: "GT", type: "VAR", left: "sizeRatio", right: 0.55 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.28 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.28 }
                 ],
-                actions: [{ type: "GROW_MERISTEM", bias: [0.15, 0.10, 0.0, 0.05, 0.60, 0.05, 0.05, 0.0] }]
+                actions: [{ type: "DETACH" }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "LT", type: "SIGNAL", left: "root", right: 0.10 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "LT", type: "SIGNAL", left: "photo", right: 0.10 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 0, bias: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitRoot", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.15 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.10, 0.90, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.45 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.45 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 1, bias: [0.12, 0.0, 0.0, 0.0, 0.20, 0.08, 0.60, 0.0] }]
             }
         ]
     },
     {
-        id: "creeping_grass",
-        name: "Creeping Meadow Grass",
-        icon: "🌾",
+        id: "creeping_liana",
+        name: "Creeping Tendril Vine",
+        icon: "🌿",
         category: "Spreader",
         author: "Antigravity AI",
-        description: "Dense ground-cover runner. Fast horizontal branching through radial Branch stems creates a resilient web of shallow roots and compact photosynthetic blades.",
-        size: 10,
+        description: "Horizontal ground runner with 50% Seed, 22% Storage, and 10% Root. Expands laterally across the ground, anchoring roots at nodal intervals to form a resilient linked web.",
+        size: 6.0,
         waterFrac: 1.0,
         sugarFrac: 1.0,
-        traits: [0.30, 0.35, 0.0, 0.0, 0.05, 0.20, 0.10, 0.0],
+        traits: [0.10, 0.08, 0.0, 0.0, 0.22, 0.10, 0.50, 0.0],
         genomeParams: {
-            sizeMaturityThreshold: 0.65,
-            hydraulicConductivity: 1.2,
-            sugarConductivity: 0.8,
-            transpirationRate: 0.005,
-            canalizationRate: 0.04,
-            connectorDecayRate: 0.0012,
-            signalEmissionRate: [1.0, 1.3, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-            signalDecayRate: [0.015, 0.010, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015],
-            signalRange: [250, 300, 250, 250, 250, 250, 250, 250],
+            sizeMaturityThreshold: 0.28,
+            hydraulicConductivity: 1.3,
+            sugarConductivity: 0.7,
+            transpirationRate: 0.0035,
+            canalizationRate: 0.03,
+            connectorDecayRate: 0.0008,
+            maxAge: 28000,
+            signalEmissionRate: [1.0, 1.2, 1.0, 1.0, 1.0, 1.2, 1.2, 1.0],
+            signalDecayRate: [0.015, 0.010, 0.015, 0.015, 0.015, 0.012, 0.012, 0.015],
+            signalRange: [250, 300, 250, 250, 250, 280, 280, 250],
             slotFiringOrder: [1, 5, 2, 4, 0]
         },
         instructionRules: [
             {
                 conditions: [
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.60 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.50 }
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 1 },
+                    { op: "GT", type: "VAR", left: "sizeRatio", right: 0.65 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.33 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.33 }
                 ],
-                actions: [{ type: "GROW_MERISTEM", bias: [0.25, 0.45, 0.0, 0.0, 0.05, 0.15, 0.10, 0.0] }]
-            }
-        ]
-    },
-    {
-        id: "proto_hydra",
-        name: "Motile Proto-Hydra",
-        icon: "🐉",
-        category: "Motile",
-        author: "Antigravity AI",
-        description: "Animal-like motile organism with flexible spring joints and high mobility investment for dynamic physical flexing and locomotion.",
-        size: 11,
-        waterFrac: 0.8,
-        sugarFrac: 0.8,
-        traits: [0.05, 0.15, 0.50, 0.10, 0.05, 0.05, 0.0, 0.10],
-        genomeParams: {
-            sizeMaturityThreshold: 0.70,
-            hydraulicConductivity: 0.9,
-            sugarConductivity: 0.6,
-            transpirationRate: 0.004,
-            canalizationRate: 0.02,
-            connectorDecayRate: 0.001,
-            signalEmissionRate: [1.0, 1.0, 1.5, 1.0, 1.0, 1.0, 1.0, 1.5],
-            signalDecayRate: [0.015, 0.015, 0.012, 0.015, 0.015, 0.015, 0.015, 0.010],
-            signalRange: [250, 250, 300, 250, 250, 250, 250, 300],
-            slotFiringOrder: [0, 1, 5, 2, 4]
-        },
-        instructionRules: [
+                actions: [{ type: "DETACH" }]
+            },
             {
                 conditions: [
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.65 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.60 }
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "LT", type: "SIGNAL", left: "root", right: 0.10 }
                 ],
-                actions: [{ type: "GROW_MERISTEM", bias: [0.05, 0.15, 0.60, 0.05, 0.05, 0.0, 0.0, 0.10] }]
-            }
-        ]
-    },
-    {
-        id: "thorn_fortress",
-        name: "Thorn Fortress",
-        icon: "🛡️",
-        category: "Defense",
-        author: "Antigravity AI",
-        description: "Heavy structural armor, toxin-filled spines, and high defense allocation. Highly resistant to physical deformation and environmental stress.",
-        size: 15,
-        waterFrac: 1.0,
-        sugarFrac: 1.0,
-        traits: [0.20, 0.15, 0.0, 0.45, 0.10, 0.05, 0.05, 0.0],
-        genomeParams: {
-            sizeMaturityThreshold: 0.75,
-            hydraulicConductivity: 0.8,
-            sugarConductivity: 0.5,
-            transpirationRate: 0.005,
-            canalizationRate: 0.02,
-            connectorDecayRate: 0.0006,
-            signalEmissionRate: [1.0, 1.0, 1.0, 1.5, 1.0, 1.0, 1.2, 1.0],
-            signalDecayRate: [0.015, 0.015, 0.015, 0.010, 0.015, 0.015, 0.015, 0.015],
-            signalRange: [250, 250, 250, 300, 250, 250, 250, 250],
-            slotFiringOrder: [0, 1, 5, 2, 4]
-        },
-        instructionRules: [
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] }]
+            },
             {
                 conditions: [
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.70 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.60 }
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "GT", type: "SIGNAL", left: "root", right: 0.10 }
                 ],
-                actions: [{ type: "GROW_MERISTEM", bias: [0.15, 0.15, 0.0, 0.55, 0.05, 0.05, 0.05, 0.0] }]
-            }
-        ]
-    },
-    {
-        id: "fruiting_angiosperm",
-        name: "Fruiting Angiosperm",
-        icon: "🌸",
-        category: "Reproductive",
-        author: "Antigravity AI",
-        description: "Flowering plant that invests energy into specialized sugar-packed Seed reproductive capsules for long-range dispersal and colonization.",
-        size: 13,
-        waterFrac: 1.0,
-        sugarFrac: 1.0,
-        traits: [0.35, 0.20, 0.0, 0.0, 0.10, 0.15, 0.20, 0.0], // Photo, Branch, Mot, Def, Stor, Root, Seed, Sense
-        genomeParams: {
-            sizeMaturityThreshold: 0.75,
-            hydraulicConductivity: 0.9,
-            sugarConductivity: 0.6,
-            transpirationRate: 0.006,
-            canalizationRate: 0.025,
-            connectorDecayRate: 0.0008,
-            signalEmissionRate: [1.2, 1.0, 1.0, 1.0, 1.0, 1.0, 1.5, 1.0],
-            signalDecayRate: [0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.010, 0.015],
-            signalRange: [250, 250, 250, 250, 250, 250, 320, 250],
-            slotFiringOrder: [0, 1, 5, 2, 4]
-        },
-        instructionRules: [
+                actions: [{ type: "GROW_MERISTEM", slot: 1, bias: [0.10, 0.70, 0.0, 0.0, 0.10, 0.10, 0.0, 0.0] }]
+            },
             {
                 conditions: [
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.80 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.75 }
+                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.40 },
+                    { op: "LT", type: "SIGNAL", left: "photo", right: 0.20 }
                 ],
-                actions: [{ type: "GROW_MERISTEM", slot: 0, bias: [0.05, 0.10, 0.0, 0.0, 0.10, 0.0, 0.75, 0.0] }]
+                actions: [{ type: "GROW_MERISTEM", slot: 0, bias: [0.90, 0.0, 0.0, 0.0, 0.10, 0.0, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.30 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.10, 0.90, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitRoot", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.15 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.10, 0.90, 0.0, 0.0] }]
+            },
+            {
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.40 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.55 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.55 }
+                ],
+                actions: [{ type: "GROW_MERISTEM", slot: 5, bias: [0.10, 0.08, 0.0, 0.0, 0.22, 0.10, 0.50, 0.0] }]
             }
         ]
     }
@@ -447,13 +522,13 @@ let customSeedConfig = null;
  * @returns {Genome}
  */
 function createCustomGenome(config) {
-    let g = new Genome();
+    let g = new Genome(config ? config.id : "seed1");
     if (config && config.genomeParams) {
         Object.assign(g, JSON.parse(JSON.stringify(config.genomeParams)));
+        g.speciesConstants = JSON.parse(JSON.stringify(config.genomeParams));
     }
     if (config && config.instructionRules) {
-        g.instructionRules = JSON.parse(JSON.stringify(config.instructionRules));
-        g.compileRules();
+        g.compileRules(config.instructionRules);
     }
     return g;
 }
@@ -463,7 +538,7 @@ function createCustomGenome(config) {
  */
 function loadSeedBookLibrary() {
     try {
-        let saved = localStorage.getItem('ecosystem_seed_book_v11');
+        let saved = localStorage.getItem('ecosystem_seed_book_v14');
         if (saved) {
             let parsed = JSON.parse(saved);
             if (Array.isArray(parsed) && parsed.length > 0) {
@@ -479,12 +554,9 @@ function loadSeedBookLibrary() {
     saveSeedBookLibrary();
 }
 
-/**
- * Persists the Seed Book library to browser LocalStorage.
- */
 function saveSeedBookLibrary() {
     try {
-        localStorage.setItem('ecosystem_seed_book_v11', JSON.stringify(seedBookLibrary));
+        localStorage.setItem('ecosystem_seed_book_v14', JSON.stringify(seedBookLibrary));
     } catch (e) {
         console.warn("Could not save Seed Book to localStorage:", e);
     }

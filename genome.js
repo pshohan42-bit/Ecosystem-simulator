@@ -8,133 +8,175 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 class Genome {
-    constructor() {
-        // === PHYSICAL STRATEGY MATRIX (Trait Weights) ===
-        // Each array corresponds to the 8 traits: 
-        // [Photo, Vascular, Motile, Defense, Storage, Root, Structure, Sensing]
-        this.traitWeights = {
-            sizeCap:            [40.0, 15.0, 15.0, 15.0, 35.0, 15.0, 25.0, 10.0],
-            waterCapacity:      [ 5.0,  5.0,  5.0,  5.0, 50.0, 20.0,  5.0,  5.0], // Specialized by storage/root
-            sugarCapacity:      [ 5.0,  5.0,  5.0,  5.0, 50.0, 20.0,  5.0,  5.0], // Specialized by storage
-            connectorLength:    [ 1.0,  3.0,  1.0,  1.0,  1.0,  2.0,  1.5,  1.0], // Multiplier on node sizes
-            connectorThickness: [ 2.0, 12.0,  2.0,  4.0,  8.0,  8.0, 10.0,  2.0], // Vascular/Struct have thicker limits
-            structuralRigidity: [ 0.2,  0.9,  0.4,  0.8,  0.5,  0.8,  1.0,  0.3], // Physics rigidity
-            meristemSlots:      [ 2.0,  8.0,  4.0,  4.0,  4.0,  6.0,  6.0,  4.0], // Vascular has most
-            metabolicCost:      [ 1.5,  0.5,  2.0,  1.0,  0.2,  0.8,  0.5,  1.0]  // Ongoing respiration
-        };
+    constructor(speciesId = "seed1", speciesConstants = {}, instructionRules = null) {
+        this.speciesId = speciesId || "seed1";
 
-        this.sizeMaturityThreshold = 0.8; // Nodes must reach 80% of sizeCap to spawn children
+        // === BIOPHYSICAL CONSTANTS & PHYSIOLOGY ===
+        this.sizeMaturityThreshold = 0.75;
+        this.hydraulicConductivity = 1.0;
+        this.sugarConductivity = 0.6;
+        this.transpirationRate = 0.003;
+        this.canalizationRate = 0.03;
+        this.connectorDecayRate = 0.0008;
+        this.deathStressThreshold = 1.0;
+        this.maxAge = 25000; // Balanced lifespan range (mutable in genome)
+        this.decompositionRate = 0.005;
+        this.growthRate = 0.0005;
+        this.growthSugarCost = 0.5;
+        this.growthWaterCost = 0.5;
+        this.baseRespirationRate = 0.002;
+        this.signalEmissionRate = [1.0, 1.0, 1.0, 1.0, 1.0, 1.2, 1.2, 1.0];
+        this.signalDecayRate = [0.015, 0.015, 0.015, 0.015, 0.010, 0.012, 0.012, 0.015];
+        this.signalRange = [250, 250, 250, 250, 300, 280, 300, 250];
+        this.slotFiringOrder = [0, 2, 1, 5, 4];
+        this.startingChildAllocation = [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125];
 
-        // === FLOW PARAMETERS (Phase 2) ===
-        // Hydraulic conductivity: how easily water flows through connectors
-        // Real unit: water-units per tick per unit-thickness per unit-gradient
-        this.hydraulicConductivity = 0.8;
+        this.speciesConstants = {};
+        if (speciesConstants && typeof speciesConstants === 'object') {
+            Object.assign(this, speciesConstants);
+            this.speciesConstants = JSON.parse(JSON.stringify(speciesConstants));
+        }
 
-        // Sugar conductivity: how easily sugar flows through connectors
-        this.sugarConductivity = 0.5;
+        this.instructionRules = [];
+        this.compiledRules = [];
 
-        // Transpiration rate constant: water lost to air per tick
-        // transpiration = alloc[light_response] × localLight × k_transpiration × size
-        // This creates the "pull" that drives water flow upward through the network
-        this.transpirationRate = 0.006;
-
-        // Connector canalization: how quickly thickness responds to flow
-        this.canalizationRate = 0.02;     // thickness growth per unit flow
-        this.connectorDecayRate = 0.001;  // thickness loss per tick when no flow
-
-        // === DEATH & DECOMPOSITION (Phase 2) ===
-        this.deathStressThreshold = 1.0;  // die if stress exceeds this (turgor/starvation ratios)
-        this.maxAge = 50000;              // die of old age (measured in ticks)
-        this.decompositionRate = 0.005;   // fraction of resources released per tick when decomposing
-
-        // === GROWTH PARAMETERS ===
-        this.growthRate = 0.0005;         // size growth rate per tick (reduced to slow explosion)
-        this.growthSugarCost = 0.5;       // sugar cost per unit of size growth
-        this.growthWaterCost = 0.5;       // water cost per unit of size growth
-
-        // === METABOLIC BASES ===
-        this.baseRespirationRate = 0.002; // Base respiration cost per unit of size per tick
-
-        // === 8-SIGNAL PARAMETERS (Phase 4) ===
-        this.signalEmissionRate = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]; // Rate at which trait allocation broadcasts signals
-        this.signalDecayRate    = [0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015]; // Exponential spatial decay per unit distance
-        this.signalRange        = [250, 250, 250, 250, 250, 250, 250, 250]; // Maximum propagation distance
-
-        // === RULE ENGINE CONFIGURATION ===
-        this.mutationRate = 0.05;   // Probability that a child's rule will mutate at birth
-        this.instructionRules = []; // Array storing raw JSON data representation of rules
-        this.compiledRules = [];    // Array storing compiled arrow functions containing JS logic
-
-        // === SLOT FIRING ORDER ===
-        // The checking priority list of slot indices for spawning new meristems.
-        // Index 0 is 12 o'clock, 1 is 2 o'clock, 5 is 10 o'clock, 2 is 4 o'clock, 4 is 8 o'clock.
-        // Slot 3 (6 o'clock) is the parent connector slot, which is reserved.
-        // This array is evolvable/mutable in future phases.
-        this.slotFiringOrder = [0, 1, 5, 2, 4];
-
-        // Initialize default rules and compile them to functions
-        this.generateDefaultSeedRules();
-        this.compileRules();
+        if (instructionRules && Array.isArray(instructionRules) && instructionRules.length > 0) {
+            this.compileRules(instructionRules);
+        } else {
+            this.generateDefaultSeedRules();
+            this.compileRules();
+        }
     }
 
     /**
-     * Spawns default rules. These can be mutated during reproduction.
-     * Rule structures are JSON objects containing list of conditions and actions.
+     * Creates an exact deep clone of this Genome instance.
+     */
+    clone() {
+        return new Genome(this.speciesId, this.speciesConstants, this.instructionRules);
+    }
+
+    /**
+     * Strictly validates and sanitizes a raw rule object against the AST schema.
+     * Guarantees that any malformed or mutated rule is repaired into a valid executable structure.
+     * @param {Object} rule 
+     * @returns {Object} A clean, validated rule object.
+     */
+    validateRule(rule) {
+        if (!rule || typeof rule !== 'object') return null;
+        let validRule = { conditions: [], actions: [] };
+
+        // Validate conditions
+        if (Array.isArray(rule.conditions)) {
+            for (let cond of rule.conditions) {
+                if (!cond || typeof cond !== 'object') continue;
+                let op = (cond.op === 'LT' || cond.op === 'EQ') ? cond.op : 'GT';
+                let type = (cond.type === 'SIGNAL' || cond.type === 'ENV') ? cond.type : 'VAR';
+                let left = cond.left || 'sugarRatio';
+                let right = typeof cond.right === 'number' ? cond.right : (typeof cond.right === 'object' ? cond.right : 0.5);
+                validRule.conditions.push({ op, type, left, right });
+            }
+        }
+        if (validRule.conditions.length === 0) {
+            validRule.conditions.push({ op: 'GT', type: 'VAR', left: 'sugarRatio', right: 0.5 });
+        }
+
+        // Validate actions
+        if (Array.isArray(rule.actions)) {
+            for (let act of rule.actions) {
+                if (!act || typeof act !== 'object') continue;
+                if (act.type === 'GROW_MERISTEM') {
+                    let slot = (typeof act.slot === 'number') ? ((act.slot % 6 + 6) % 6) : 0;
+                    let bias = (Array.isArray(act.bias) && act.bias.length === 8)
+                        ? [...act.bias]
+                        : [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125];
+                    let sum = bias.reduce((a, b) => a + (isNaN(b) ? 0 : Math.max(0, b)), 0);
+                    if (sum > 0.0001) bias = bias.map(v => Number((Math.max(0, isNaN(v) ? 0 : v) / sum).toFixed(4)));
+                    else bias = [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125];
+                    validRule.actions.push({ type: 'GROW_MERISTEM', slot, bias });
+                } else if (act.type === 'DETACH') {
+                    validRule.actions.push({ type: 'DETACH' });
+                } else if (act.type === 'DIE') {
+                    validRule.actions.push({ type: 'DIE' });
+                } else if (act.type === 'ADJUST_PROPERTY') {
+                    validRule.actions.push({
+                        type: 'ADJUST_PROPERTY',
+                        prop: act.prop || 'sizeCap',
+                        amount: typeof act.amount === 'number' ? act.amount : 0.1
+                    });
+                }
+            }
+        }
+        if (validRule.actions.length === 0) {
+            validRule.actions.push({
+                type: 'GROW_MERISTEM',
+                slot: 0,
+                bias: [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125]
+            });
+        }
+        return validRule;
+    }
+
+    /**
+     * Spawns default rules.
      */
     generateDefaultSeedRules() {
         this.instructionRules = [
             {
-                // RULE 1: Self-Preservation via Termination
-                // IF own.sugar < 0.2 THEN DIE
-                conditions: [{ op: "LT", type: "VAR", left: "sugar", right: 0.2 }],
-                actions: [{ type: "DIE" }]
+                conditions: [
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 1 },
+                    { op: "GT", type: "VAR", left: "sizeRatio", right: 0.65 },
+                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.33 },
+                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.33 }
+                ],
+                actions: [{ type: "DETACH" }]
             },
             {
-                // RULE 2: Resource-Safe Meristem Budding
-                // IF env.light > 0.6 AND own.sizeRatio > 0.7 AND own.sugarRatio > 0.6
-                // THEN GROW_MERISTEM
                 conditions: [
-                    { op: "GT", type: "ENV", left: "light", right: 0.6 },
-                    { op: "GT", type: "VAR", left: "sizeRatio", right: 0.7 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.6 }
+                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
+                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
+                    { op: "LT", type: "SIGNAL", left: "root", right: 0.10 }
                 ],
-                actions: [
-                    { type: "GROW_MERISTEM", bias: [0.8, 0.05, 0, 0, 0, 0.05, 0, 0.1] }
-                ]
+                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] }]
             }
         ];
     }
 
     /**
-     * Iterates over raw instruction rules and converts them into optimized,
-     * executable JavaScript arrow functions. 
-     * Executing native functions in a loop is order-of-magnitude faster than
-     * parsing or interpreting JSON strings during every tick.
+     * Iterates over raw instruction rules, validates them, and converts them into
+     * optimized, fail-safe JavaScript arrow functions.
      */
     compileRules(rules) {
-        if (rules && Array.isArray(rules)) {
-            this.instructionRules = JSON.parse(JSON.stringify(rules));
-        }
+        let rawList = (rules && Array.isArray(rules)) ? rules : this.instructionRules;
+        this.instructionRules = [];
         this.compiledRules = [];
-        for (let ruleData of this.instructionRules) {
-            // Compile every condition in the rule into an array of functions
-            let condFuncs = ruleData.conditions.map(c => this.compileCondition(c));
-            // Compile every action in the rule into an array of functions
-            let actFuncs = ruleData.actions.map(a => this.compileAction(a));
 
-            // Push a single compiled rule object containing a check and execute routine
+        for (let ruleData of rawList) {
+            let sanitized = this.validateRule(ruleData);
+            if (!sanitized) continue;
+            this.instructionRules.push(sanitized);
+
+            let condFuncs = sanitized.conditions.map(c => this.compileCondition(c));
+            let actFuncs = sanitized.actions.map(a => this.compileAction(a));
+
             this.compiledRules.push({
-                // Returns true only if all condition functions evaluate to true
                 check: (node) => {
-                    for (let i = 0; i < condFuncs.length; i++) {
-                        if (!condFuncs[i](node)) return false;
+                    try {
+                        for (let i = 0; i < condFuncs.length; i++) {
+                            if (!condFuncs[i](node)) return false;
+                        }
+                        return true;
+                    } catch (e) {
+                        return false;
                     }
-                    return true;
                 },
-                // Executes all actions sequentially on the node
                 execute: (node) => {
-                    for (let i = 0; i < actFuncs.length; i++) {
-                        actFuncs[i](node);
+                    try {
+                        for (let i = 0; i < actFuncs.length; i++) {
+                            actFuncs[i](node);
+                        }
+                    } catch (e) {
+                        // Fail-safe wrapper prevents crashes
                     }
                 }
             });
@@ -143,14 +185,13 @@ class Genome {
 
     /**
      * Recursively compiles a single condition JSON object.
-     * Supports nested AND/OR operations, comparing local variables,
-     * environmental values, and neighbor signals.
-     * @param {Object} cond - The condition blueprint object.
-     * @returns {Function} A function accepting a node and returning a boolean.
+     * Wrapped with defensive fail-safes.
      */
     compileCondition(cond) {
+        if (!cond || typeof cond !== 'object') return () => false;
+
         // === NESTED LOGICAL OPERATORS ===
-        if (cond.type === "AND") {
+        if (cond.type === "AND" && Array.isArray(cond.conditions)) {
             let funcs = cond.conditions.map(c => this.compileCondition(c));
             return (n) => {
                 for (let i = 0; i < funcs.length; i++) {
@@ -159,7 +200,7 @@ class Genome {
                 return true;
             };
         }
-        if (cond.type === "OR") {
+        if (cond.type === "OR" && Array.isArray(cond.conditions)) {
             let funcs = cond.conditions.map(c => this.compileCondition(c));
             return (n) => {
                 for (let i = 0; i < funcs.length; i++) {
@@ -176,45 +217,46 @@ class Genome {
             if (!isNaN(num)) return num;
             let map = {
                 'photo': 0, 'leaf': 0, 'light': 0, 'light_response': 0,
-                'branch': 1, 'stem': 1, 'wood': 1, 'vascular': 1, 'transport': 1, 'transport_capacity': 1,
-                'motile': 2, 'mobility': 2, 'flex': 2,
-                'defense': 3, 'armor': 3, 'toxin': 3,
+                'branch': 1, 'stem': 1, 'wood': 1, 'vascular': 1, 'transport': 1,
+                'motile': 2, 'mobility': 2,
+                'defense': 3, 'armor': 3,
                 'storage': 4, 'bulb': 4,
                 'root': 5, 'ground': 5, 'fluid': 5, 'fluid_absorption': 5,
-                'seed': 6, 'fruit': 6, 'reproduction': 6, 'structure': 6, 'rigidity': 6, 'structural_investment': 6,
-                'sensing': 7, 'sensor': 7, 'signal_sensitivity': 7, 'hormones': 7
+                'seed': 6, 'fruit': 6, 'reproduction': 6, 'structure': 6,
+                'sensing': 7, 'sensor': 7, 'hormones': 7
             };
             let lower = (key || '').toString().toLowerCase();
             return map[lower] !== undefined ? map[lower] : 0;
         };
 
         // === VALUE RESOLVER (LEFT SIDE) ===
-        // Evaluates where the node needs to look to grab the left variable
         let getLeft = (node) => {
-            if (cond.type === "VAR") return node[cond.left];
+            if (!node) return 0;
+            if (cond.type === "VAR") {
+                let v = node[cond.left];
+                return typeof v === 'number' ? v : (v !== undefined ? Number(v) || 0 : 0);
+            }
             if (cond.type === "ENV") {
                 if (cond.left === "light" && typeof getLightAt === 'function') return getLightAt(node.x, node.y);
-                // Future expansion: env.water, env.nutrients
                 return 0;
             }
             if (cond.type === "SIGNAL") {
                 let ch = parseSignalChannel(cond.left);
-                return (node.receivedSignals && node.receivedSignals[ch] !== undefined) ? node.receivedSignals[ch] : 0;
+                return (node.receivedSignals && typeof node.receivedSignals[ch] === 'number') ? node.receivedSignals[ch] : 0;
             }
             return 0;
         };
 
         // === VALUE RESOLVER (RIGHT SIDE) ===
-        // Evaluates the right side, which could be a raw number or another variable/signal
         let getRight = (node) => {
             if (typeof cond.right === 'number') return cond.right;
-            if (typeof cond.right === 'object') {
-                if (cond.right.type === "VAR") return node[cond.right.left];
-                if (cond.right.type === "SIGNAL") {
+            if (cond.right && typeof cond.right === 'object') {
+                if (cond.right.type === "VAR" && node) return node[cond.right.left] || 0;
+                if (cond.right.type === "SIGNAL" && node) {
                     let ch = parseSignalChannel(cond.right.left);
-                    return (node.receivedSignals && node.receivedSignals[ch] !== undefined) ? node.receivedSignals[ch] : 0;
+                    return (node.receivedSignals && typeof node.receivedSignals[ch] === 'number') ? node.receivedSignals[ch] : 0;
                 }
-                if (cond.right.type === "ENV") {
+                if (cond.right.type === "ENV" && node) {
                     if (cond.right.left === "light" && typeof getLightAt === 'function') return getLightAt(node.x, node.y);
                     return 0;
                 }
@@ -227,24 +269,24 @@ class Genome {
         if (cond.op === "LT") return (n) => getLeft(n) < getRight(n);
         if (cond.op === "EQ") return (n) => getLeft(n) === getRight(n);
 
-        return (n) => false; // Fallback for invalid operators
+        return (n) => false;
     }
 
     /**
-     * Compiles an action JSON object into a mutation function.
-     * Actions can kill nodes, mutate physical bounds, or spawn child nodes.
-     * @param {Object} act - The action blueprint object.
-     * @returns {Function} A function accepting a node and executing changes.
+     * Compiles an action JSON object into a safe execution closure.
      */
     compileAction(act) {
-        // === TERM: DIE ===
+        if (!act || typeof act !== 'object') return () => { };
+
+        // === DIE ===
         if (act.type === "DIE") {
-            return (n) => { n.alive = false; };
+            return (n) => { if (n) n.alive = false; };
         }
 
-        // === DETACH: SEVER FROM PARENT & FLING OUTWARD ===
+        // === DETACH ===
         if (act.type === "DETACH") {
             return (n) => {
+                if (!n) return;
                 if (typeof detachNode === 'function') {
                     detachNode(n, true);
                 } else if (n.parentNode) {
@@ -258,28 +300,28 @@ class Genome {
             };
         }
 
-        // === GROW: SPAWN MERISTEM ===
+        // === GROW MERISTEM ===
         if (act.type === "GROW_MERISTEM") {
             return (n) => {
-                // Signal intention to grow. The actual cost deduction and spawning 
-                // happens gradually over multiple ticks in simulation.js (Step 8).
+                if (!n) return;
                 n.wantsToGrow = true;
                 n.growBias = act.bias;
                 n.growTargetSlot = (act.slot !== undefined) ? act.slot : null;
             };
         }
 
-        // === UPGRADE: ADJUST PHYSICAL PROPERTY ===
-        // Spends 1.0 sugar to increase/decrease structural limits (e.g. sizeCapMod)
+        // === ADJUST PROPERTY ===
         if (act.type === "ADJUST_PROPERTY") {
             return (n) => {
+                if (!n) return;
                 let cost = 1.0;
                 if (n.sugar >= cost) {
                     n.sugar -= cost;
-                    n[act.prop + "Mod"] = (n[act.prop + "Mod"] || 0) + act.amount;
+                    n[act.prop + "Mod"] = (n[act.prop + "Mod"] || 0) + (act.amount || 0);
                 }
             };
         }
-        return (n) => { }; // Fallback for invalid action type
+
+        return (n) => { };
     }
 }

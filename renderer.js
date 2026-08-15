@@ -39,10 +39,32 @@ function drawFields() {
             let bb = 255;
 
             if (envParams.showWater) {
-                let w = (waterField[r][c] / envParams.waterMaxCapacity) * envParams.waterIntensity;
-                rr = lerp(rr, 0, w);
-                gg = lerp(gg, 100, w);
-                // bb stays 255
+                let zoneFactor = (typeof hydroZoneGrid !== 'undefined' && hydroZoneGrid[r]) ? hydroZoneGrid[r][c] : 1.0;
+                let cellMax = envParams.waterMaxCapacity * zoneFactor;
+                let w = constrain(waterField[r][c] / cellMax, 0, 1) * envParams.waterIntensity;
+                
+                let isInfinite = (typeof infiniteSpringGrid !== 'undefined' && infiniteSpringGrid[r] && infiniteSpringGrid[r][c]);
+                if (isInfinite) {
+                    // Infinite Spring Head: Pure crystal sapphire glow
+                    rr = lerp(rr, 0, 0.95);
+                    gg = lerp(gg, 160, 0.95);
+                    bb = 255;
+                } else if (zoneFactor < 0.6) {
+                    // Arid Desert / Parched Zone: Warm sandy earthy tones
+                    rr = lerp(230, 165, w * 0.7);
+                    gg = lerp(205, 135, w * 0.7);
+                    bb = lerp(160, 100, w * 0.7);
+                } else if (zoneFactor > 1.4) {
+                    // Wet Oasis / Deep Aquifer: Rich vibrant cyan-blue moisture
+                    rr = lerp(rr, 6, w);
+                    gg = lerp(gg, 120, w);
+                    bb = lerp(bb, 235, w);
+                } else {
+                    // Temperate Plains: Crisp sky-blue moisture
+                    rr = lerp(rr, 15, w);
+                    gg = lerp(gg, 95, w);
+                    bb = lerp(bb, 205, w);
+                }
             }
 
             if (envParams.showNutrients) {

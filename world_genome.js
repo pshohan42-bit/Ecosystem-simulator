@@ -11,8 +11,8 @@ const DEFAULT_UNIVERSAL_TRAIT_WEIGHTS = {
     connectorLength: [1.0, 3.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0], // Branch spans longest
     connectorThickness: [2.0, 14.0, 2.0, 4.0, 8.0, 8.0, 4.0, 2.0], // Branch builds thickest wood
     structuralRigidity: [0.2, 1.0, 0.4, 0.8, 0.5, 0.8, 0.6, 0.3], // Branch has maximum structural rigidity
-    // Branch (Index 1), Storage (Index 4), and Seed (Index 6) have full 6 radial slots for branching & germination. Leaf/Motile/Defense have 0.
-    meristemSlots: [0.0, 6.0, 0.0, 0.0, 6.0, 0.0, 6.0, 0.0],
+    // Branch (Index 1), Storage (Index 4), Root (Index 5), and Seed (Index 6) have radial slots for branching, lateral rooting & germination. Leaf/Motile/Defense have 0.
+    meristemSlots: [0.0, 6.0, 0.0, 0.0, 6.0, 4.0, 6.0, 0.0],
     metabolicCost: [1.5, 0.4, 2.0, 1.0, 0.2, 0.8, 0.3, 1.0]  // Motile & Photo burn most; Storage & Seed lowest
 };
 
@@ -24,7 +24,7 @@ const WorldGenome = {
 
     // Defines how likely a node is to spawn a meristem based on its traits.
     // [Photo, Branch, Motile, Defense, Storage, Root, Seed, Sensing]
-    meristemLikelihood: [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0],
+    meristemLikelihood: [0.0, 1.0, 0.0, 0.0, 1.0, 0.8, 1.0, 0.0],
 
     // Base cost for the physical matter required to form a new meristem bud
     baseMeristemCost: 5.0,

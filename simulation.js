@@ -26,37 +26,58 @@ function initSimulation() {
     let cy = WORLD_H / 2;
 
     if (typeof Genome !== 'undefined' && typeof Node !== 'undefined') {
-        let genome = new Genome();
+        let availableSeeds = (typeof seedBookLibrary !== 'undefined' && Array.isArray(seedBookLibrary) && seedBookLibrary.length > 0)
+            ? seedBookLibrary
+            : (typeof DEFAULT_SEED_BOOK !== 'undefined' ? DEFAULT_SEED_BOOK : []);
 
-        // Check if we have a customSeedConfig from the Seed Creator UI
-        let seedTraits, seedSize, waterFrac, sugarFrac;
-        if (typeof customSeedConfig !== 'undefined' && customSeedConfig) {
-            seedTraits = [...customSeedConfig.traits];
-            seedSize = customSeedConfig.size;
-            waterFrac = customSeedConfig.waterFrac;
-            sugarFrac = customSeedConfig.sugarFrac;
+        let totalSeedsToSpawn = 20;
+        let marginX = 120;
+        let marginY = 140;
 
-            // Apply custom genome parameters
-            Object.assign(genome, customSeedConfig.genomeParams);
-            genome.compileRules(customSeedConfig.instructionRules);
-        } else {
-            // Fallbacks
-            seedTraits = [0.4, 0.1, 0.0, 0.0, 0.2, 0.3, 0.0, 0.0];
-            seedSize = 12.0;
-            waterFrac = 1.0;
-            sugarFrac = 1.0;
+        for (let i = 0; i < totalSeedsToSpawn; i++) {
+            let seedDef;
+            let sx, sy;
+
+            if (i === 0 && typeof customSeedConfig !== 'undefined' && customSeedConfig) {
+                // First seed is the active selected seed placed near the center
+                seedDef = customSeedConfig;
+                sx = cx + (Math.random() - 0.5) * 60;
+                sy = cy + (Math.random() - 0.5) * 60;
+            } else {
+                // Pick a random species from the diverse seed library
+                let randIdx = (availableSeeds.length > 0) ? Math.floor(Math.random() * availableSeeds.length) : 0;
+                seedDef = availableSeeds[randIdx] || {
+                    id: "seed1",
+                    name: "Pioneer Seed",
+                    size: 6.0,
+                    waterFrac: 1.0,
+                    sugarFrac: 1.0,
+                    traits: [0.10, 0.0, 0.0, 0.0, 0.35, 0.05, 0.50, 0.0],
+                    genomeParams: {},
+                    instructionRules: []
+                };
+                sx = marginX + Math.random() * (WORLD_W - marginX * 2);
+                sy = marginY + Math.random() * (WORLD_H - marginY * 2);
+            }
+
+            let genome = new Genome(seedDef.id || "seed1", seedDef.genomeParams || {}, seedDef.instructionRules || null);
+            let traits = (seedDef.traits && seedDef.traits.length === 8) ? [...seedDef.traits] : [0.10, 0.0, 0.0, 0.0, 0.35, 0.05, 0.50, 0.0];
+            let seedSize = seedDef.size || 6.0;
+            let waterFrac = seedDef.waterFrac !== undefined ? seedDef.waterFrac : 1.0;
+            let sugarFrac = seedDef.sugarFrac !== undefined ? seedDef.sugarFrac : 1.0;
+
+            let sn = new Node(sx, sy, genome, traits, null, Math.random() * Math.PI * 2);
+            sn.isAnchored = false;
+            sn.size = seedSize;
+            sn.generation = 1;
+            sn.mutationLog = [`🌱 Gen 1 Founder (${seedDef.name || 'Pioneer Seed'})`];
+
+            sn.water = sn.getWaterCapacity() * waterFrac;
+            sn.sugar = sn.getSugarCapacity() * sugarFrac;
+
+            if (i === 0) seedNode = sn;
+            nodes.push(sn);
         }
-
-        // Seed spawned floating/unanchored at center (only roots anchor)
-        seedNode = new Node(cx, cy, genome, seedTraits, null, 0);
-        seedNode.isAnchored = false;
-        seedNode.size = seedSize;
-
-        // Apply starting resource fractions based on the seed's capacity (which dynamically scales with the custom size)
-        seedNode.water = seedNode.getWaterCapacity() * waterFrac;
-        seedNode.sugar = seedNode.getSugarCapacity() * sugarFrac;
-
-        nodes.push(seedNode);
 
         if (typeof updateAllSignalEmissions === 'function') {
             updateAllSignalEmissions(nodes);
@@ -520,7 +541,45 @@ function updateSimulation() {
 
                     let fallbackBias = [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125];
                     let bias = n.growBias || n.genome.startingChildAllocation || fallbackBias;
-                    let child = new Node(cx, cy, n.genome, bias, n, absoluteAngle);
+
+                    // Check if spawning an offspring reproductive seed (reproduction event)
+                    let isReproductiveSeed = (bias[6] > 0.30);
+                    let childGenome = n.genome;
+                    let childTraits = bias;
+                    let childGeneration = n.generation || 1;
+                    let childMutationLog = (n.mutationLog && n.mutationLog.length > 0) ? [...n.mutationLog] : ['🌱 Lineage Origin Baseline'];
+
+                    if (isReproductiveSeed && typeof MutationEngine !== 'undefined' && MutationEngine.config.enabled) {
+                        if (Math.random() < MutationEngine.config.mutationRate) {
+                            let parentSpeciesId = n.genome ? n.genome.speciesId : 'seed1';
+                            childGenome = MutationEngine.mutateGenome(n.genome);
+                            childGenome.parentSpeciesId = parentSpeciesId;
+                            childTraits = MutationEngine.mutateTraits(bias, MutationEngine.config.traitDriftRate);
+                            childGeneration = (n.generation || 1) + 1;
+                            childMutationLog = MutationEngine.generateMutationDiffLog(n.genome, bias, childGenome, childTraits);
+
+                            if (typeof SpeciesRegistry !== 'undefined') {
+                                SpeciesRegistry.registerSpecies(
+                                    childGenome.speciesId,
+                                    parentSpeciesId,
+                                    null,
+                                    null,
+                                    childGeneration,
+                                    childTraits,
+                                    childGenome.speciesConstants,
+                                    childGenome.instructionRules,
+                                    childMutationLog
+                                );
+                            }
+                        } else {
+                            childMutationLog = [`🧬 Gen ${childGeneration} Offspring (Direct Clone)`];
+                        }
+                    }
+
+                    let child = new Node(cx, cy, childGenome, childTraits, n, absoluteAngle);
+                    child.generation = childGeneration;
+                    child.mutationLog = childMutationLog;
+                    if (childGenome) childGenome.mutationLog = childMutationLog;
 
                     // Only subterranean Root organs anchor into the ground; seeds, leaves, branches float freely
                     child.isAnchored = (child.traits[5] > 0.4);
@@ -562,7 +621,7 @@ function updateSimulation() {
 
         if (n.water <= 0 || n.sugar <= 0 ||
             n.stress > n.genome.deathStressThreshold ||
-            n.age > n.genome.maxAge) {
+            n.age > n.getMaxAge()) {
             n.alive = false;
         }
     }
@@ -571,6 +630,10 @@ function updateSimulation() {
     processDecomposition();
 
     totalNodes = nodes.length;
+
+    if (typeof SpeciesRegistry !== 'undefined' && simTickCount % 10 === 0) {
+        SpeciesRegistry.updateLivingCounts(nodes);
+    }
 
     if (typeof nodeRecorder !== 'undefined') {
         nodeRecorder.update();

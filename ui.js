@@ -340,6 +340,17 @@ function initSidebar() {
         });
     }
 
+    function bindDirectSlider(id, valId, toParam, formatFn = (v => v.toFixed(2))) {
+        let sl = document.getElementById(id);
+        let lbl = document.getElementById(valId);
+        if (!sl || !lbl) return;
+        sl.addEventListener('input', () => {
+            let val = parseFloat(sl.value);
+            toParam(val);
+            lbl.textContent = formatFn(val);
+        });
+    }
+
     // Helper: toggle button
     function bindToggle(id, key) {
         let btn = document.getElementById(id);
@@ -368,12 +379,15 @@ function initSidebar() {
         });
     }
 
-    // Connect sliders to envParams
-    bindSlider('sl-water-regen', 'val-water-regen', v => envParams.waterRegen = v, 0, 0.0002);
-    bindSlider('sl-water-intensity', 'val-water-intensity', v => envParams.waterIntensity = v, 0, 1.0);
-    bindSlider('sl-water-scale', 'val-water-scale', v => { envParams.waterScale = v; initFields(); }, 0.5, 10.0);
-    bindSlider('sl-water-contrast', 'val-water-contrast', v => { envParams.waterContrast = v; initFields(); }, 0.5, 5.0);
+    // Connect Water Sliders
+    bindDirectSlider('sl-water-capacity', 'val-water-capacity', v => { envParams.waterMaxCapacity = v; }, v => v.toFixed(1));
+    bindDirectSlider('sl-water-regen', 'val-water-regen', v => { envParams.waterRegen = v; }, v => v.toFixed(5));
+    bindDirectSlider('sl-water-diffusion', 'val-water-diffusion', v => { envParams.waterDiffusion = v; }, v => v.toFixed(2));
+    bindDirectSlider('sl-water-intensity', 'val-water-intensity', v => { envParams.waterIntensity = v; }, v => v.toFixed(2));
+    bindDirectSlider('sl-water-scale', 'val-water-scale', v => { envParams.waterScale = v; initFields(); }, v => v.toFixed(1));
+    bindDirectSlider('sl-water-contrast', 'val-water-contrast', v => { envParams.waterContrast = v; initFields(); }, v => v.toFixed(1));
 
+    // Connect Nutrient Sliders
     bindSlider('sl-nutrient-regen', 'val-nutrient-regen', v => envParams.nutrientRegen = v, 0, 0.0002);
     bindSlider('sl-nutrient-intensity', 'val-nutrient-intensity', v => envParams.nutrientIntensity = v, 0, 1.0);
     bindSlider('sl-nutrient-scale', 'val-nutrient-scale', v => { envParams.nutrientScale = v; initFields(); }, 0.5, 10.0);
@@ -575,6 +589,92 @@ function initSidebar() {
         btnBranchPreset.addEventListener('click', () => {
             applyPresetTraits([0.05, 0.70, 0.0, 0.0, 0.10, 0.05, 0.05, 0.05]);
         });
+    }
+
+    // ── Evolution & Mutation Controls ─────────────────────────────────────────
+    let toggleMut = document.getElementById('toggle-mutation');
+    if (toggleMut) {
+        toggleMut.addEventListener('click', () => {
+            if (typeof MutationEngine !== 'undefined') {
+                MutationEngine.config.enabled = !MutationEngine.config.enabled;
+                toggleMut.innerText = MutationEngine.config.enabled ? 'ON' : 'OFF';
+                toggleMut.classList.toggle('on', MutationEngine.config.enabled);
+            }
+        });
+    }
+
+    let slMutRate = document.getElementById('sl-mut-rate');
+    let lblMutRate = document.getElementById('val-mut-rate');
+    if (slMutRate && lblMutRate) {
+        slMutRate.addEventListener('input', () => {
+            let val = parseInt(slMutRate.value);
+            lblMutRate.textContent = `${val}%`;
+            if (typeof MutationEngine !== 'undefined') {
+                MutationEngine.config.mutationRate = val / 100.0;
+            }
+        });
+    }
+
+    let slTraitDrift = document.getElementById('sl-mut-trait-drift');
+    let lblTraitDrift = document.getElementById('val-mut-trait-drift');
+    if (slTraitDrift && lblTraitDrift) {
+        slTraitDrift.addEventListener('input', () => {
+            let val = parseFloat(slTraitDrift.value);
+            lblTraitDrift.textContent = val.toFixed(2);
+            if (typeof MutationEngine !== 'undefined') {
+                MutationEngine.config.traitDriftRate = val;
+            }
+        });
+    }
+
+    let slRuleChance = document.getElementById('sl-mut-rule-chance');
+    let lblRuleChance = document.getElementById('val-mut-rule-chance');
+    if (slRuleChance && lblRuleChance) {
+        slRuleChance.addEventListener('input', () => {
+            let val = parseInt(slRuleChance.value);
+            lblRuleChance.textContent = `${val}%`;
+            if (typeof MutationEngine !== 'undefined') {
+                MutationEngine.config.ruleMutationChance = val / 100.0;
+            }
+        });
+    }
+
+    let slLifespan = document.getElementById('sl-mut-lifespan');
+    let lblLifespan = document.getElementById('val-mut-lifespan');
+    if (slLifespan && lblLifespan) {
+        slLifespan.addEventListener('input', () => {
+            let val = parseInt(slLifespan.value);
+            lblLifespan.textContent = val.toLocaleString();
+            Genome.prototype.maxAge = val;
+            if (typeof MutationEngine !== 'undefined') {
+                MutationEngine.config.baseLifespan = val;
+            }
+        });
+    }
+
+    // Sync initial mutation state to DOM
+    if (typeof MutationEngine !== 'undefined' && MutationEngine.config) {
+        if (toggleMut) {
+            toggleMut.innerText = MutationEngine.config.enabled ? 'ON' : 'OFF';
+            toggleMut.classList.toggle('on', MutationEngine.config.enabled);
+        }
+        if (slMutRate && lblMutRate) {
+            slMutRate.value = Math.round(MutationEngine.config.mutationRate * 100);
+            lblMutRate.textContent = `${slMutRate.value}%`;
+        }
+        if (slTraitDrift && lblTraitDrift) {
+            slTraitDrift.value = MutationEngine.config.traitDriftRate;
+            lblTraitDrift.textContent = MutationEngine.config.traitDriftRate.toFixed(2);
+        }
+        if (slRuleChance && lblRuleChance) {
+            slRuleChance.value = Math.round(MutationEngine.config.ruleMutationChance * 100);
+            lblRuleChance.textContent = `${slRuleChance.value}%`;
+        }
+        if (slLifespan && lblLifespan) {
+            let curLifespan = (typeof MutationEngine.config.baseLifespan === 'number') ? MutationEngine.config.baseLifespan : 25000;
+            slLifespan.value = curLifespan;
+            lblLifespan.textContent = curLifespan.toLocaleString();
+        }
     }
 }
 
@@ -824,6 +924,28 @@ function updateInspector() {
         html += `</div></div>`;
     }
 
+    // ── Genetic Mutations History Section ──
+    let mutLogs = (n.mutationLog && n.mutationLog.length > 0)
+        ? n.mutationLog
+        : ((n.genome && n.genome.mutationLog && n.genome.mutationLog.length > 0) ? n.genome.mutationLog : ['🌱 Lineage Origin Baseline']);
+
+    html += `
+        <div class="mutation-log-section" style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+                <h4 style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); margin:0;">🧬 Genetic Mutations</h4>
+                <span style="font-size:0.65rem; color:#c084fc; font-weight:600;">Gen ${n.generation || 1}</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:4px;">
+    `;
+    for (let logEntry of mutLogs) {
+        html += `
+            <div style="font-size:0.68rem; color:var(--text-main); background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); padding:4px 8px; border-radius:4px; line-height:1.3; font-family:var(--font-sans);">
+                ${logEntry}
+            </div>
+        `;
+    }
+    html += `</div></div>`;
+
     contentEl.innerHTML = html;
 }
 
@@ -850,6 +972,20 @@ function updateHUD() {
     }
 
     updateInspector();
+
+    // ── Tree of Species: Real-time live synchronization if window is visible ──
+    let treeWin = document.getElementById('species-tree-window');
+    if (treeWin && !treeWin.classList.contains('hidden') && simTickCount % 15 === 0) {
+        if (typeof SpeciesRegistry !== 'undefined') {
+            let treeCanvas = document.getElementById('species-tree-canvas');
+            if (treeCanvas) {
+                SpeciesRegistry.updateCanvasView();
+            } else {
+                let treeContent = document.getElementById('species-tree-content');
+                if (treeContent) SpeciesRegistry.renderWorkspace(treeContent);
+            }
+        }
+    }
 
     // ── Node Graph: render ───────────────────────────────────────────────────
     renderNodeGraph();
