@@ -448,6 +448,55 @@ function initSidebar() {
         });
     }
 
+    // ── Sidebar Seed Spawning & Management Suite ──
+    let btnSidebarSpawnSelected = document.getElementById('btn-sidebar-spawn-selected');
+    if (btnSidebarSpawnSelected) {
+        btnSidebarSpawnSelected.addEventListener('click', () => {
+            let countInput = document.getElementById('input-sidebar-spawn-count');
+            let count = countInput ? Math.max(1, parseInt(countInput.value) || 1) : 1;
+            spawnSelectedSeeds(count, false);
+            btnSidebarSpawnSelected.textContent = `Spawned (${count}) 🌱`;
+            setTimeout(() => {
+                btnSidebarSpawnSelected.textContent = '🌱 Spawn Selected';
+            }, 1000);
+        });
+    }
+
+    let btnSidebarSpawnRandom = document.getElementById('btn-sidebar-spawn-random');
+    if (btnSidebarSpawnRandom) {
+        btnSidebarSpawnRandom.addEventListener('click', () => {
+            let countInput = document.getElementById('input-sidebar-random-count');
+            let count = countInput ? Math.max(1, parseInt(countInput.value) || 1) : 5;
+            spawnRandomSeeds(count);
+            btnSidebarSpawnRandom.textContent = `Added (${count}) 🎲`;
+            setTimeout(() => {
+                btnSidebarSpawnRandom.textContent = '🎲 Add Random Seeds';
+            }, 1000);
+        });
+    }
+
+    let btnSidebarClearSeeds = document.getElementById('btn-sidebar-clear-seeds');
+    if (btnSidebarClearSeeds) {
+        btnSidebarClearSeeds.addEventListener('click', () => {
+            clearAllSeeds(true);
+            btnSidebarClearSeeds.textContent = 'Cleared 🧹';
+            setTimeout(() => {
+                btnSidebarClearSeeds.textContent = '🧹 Clear Seeds';
+            }, 1000);
+        });
+    }
+
+    let btnSidebarClearAll = document.getElementById('btn-sidebar-clear-all');
+    if (btnSidebarClearAll) {
+        btnSidebarClearAll.addEventListener('click', () => {
+            clearAllNodes();
+            btnSidebarClearAll.textContent = 'Emptied 🗑️';
+            setTimeout(() => {
+                btnSidebarClearAll.textContent = '🗑️ Clear All';
+            }, 1000);
+        });
+    }
+
     // ── Floating Window & Top Speed Controls ────────────────────────────────
     let floatWindow = document.getElementById('node-floating-window');
     let floatHeader = document.getElementById('floating-window-header');
@@ -811,10 +860,50 @@ function renderMetricsView(n) {
             progressPercent = `${nf(n.meristemBuildProgress * 100, 1, 0)}%`;
         }
 
+        let totalSlots = (typeof n.getMeristemSlots === 'function') ? n.getMeristemSlots() : 6;
+        let openSlotsCount = 0;
+        let slotItemsHtml = '';
+        for (let s = 0; s < totalSlots; s++) {
+            let isParent = (s === n.parentSlotIndex);
+            let child = n.occupiedSlots ? n.occupiedSlots[s] : null;
+            let isBuildingThis = (n.activeBuildSlot === s && n.meristemBuildProgress > 0);
+            let statusText = '';
+            let statusColor = 'var(--text-muted)';
+
+            if (isParent) {
+                statusText = `🔗 Parent (${n.parentNode ? 'Node #' + n.parentNode.id : 'Root'})`;
+                statusColor = '#60a5fa';
+            } else if (child && child.alive) {
+                let typeLabel = (child.traits[6] > 0.4) ? 'Seed' : (child.traits[0] > 0.4 ? 'Leaf' : (child.traits[5] > 0.4 ? 'Root' : 'Branch'));
+                statusText = `🟢 Child #${child.id} (${typeLabel})`;
+                statusColor = '#34d399';
+            } else if (isBuildingThis) {
+                statusText = `🏗️ Building (${Math.round(n.meristemBuildProgress * 100)}%)`;
+                statusColor = '#f59e0b';
+            } else if (n.firedSlots && n.firedSlots[s]) {
+                statusText = `🔒 Spent`;
+                statusColor = 'rgba(255,255,255,0.4)';
+            } else {
+                openSlotsCount++;
+                statusText = `✨ Open`;
+                statusColor = '#facc15';
+            }
+
+            slotItemsHtml += `
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.66rem; padding: 2px 4px; background: rgba(255,255,255,0.02); border-radius: 3px; margin-bottom: 2px;">
+                    <span style="font-weight:600; color:var(--text-muted);">Slot #${s}</span>
+                    <span style="color:${statusColor}; font-weight: 500;">${statusText}</span>
+                </div>
+            `;
+        }
+
         html += `
         <div class="meristem-section" style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px;">
-            <h4 style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Meristemic Growth</h4>
-            <div class="inspector-metrics">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+                <h4 style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); margin:0;">Radial Meristem Slots</h4>
+                <span style="font-size:0.65rem; color:${openSlotsCount > 0 ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:600;">${openSlotsCount} Open / ${n.parentSlotIndex !== null ? totalSlots - 1 : totalSlots} Usable</span>
+            </div>
+            <div class="inspector-metrics" style="margin-bottom: 8px;">
                 <div class="metric-card">
                     <span class="metric-label">Active Bud</span>
                     <span class="metric-value" style="color: ${hasActiveGrowth ? 'var(--accent)' : 'var(--text-muted)'}">${meristemStatusText}</span>
@@ -825,10 +914,13 @@ function renderMetricsView(n) {
                 </div>
             </div>
             ${hasActiveGrowth ? `
-            <div style="margin-top:6px; background: rgba(255,255,255,0.03); border-radius: 4px; height: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05);">
+            <div style="margin-top:4px; margin-bottom:8px; background: rgba(255,255,255,0.03); border-radius: 4px; height: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05);">
                 <div style="background: var(--green); width: ${n.meristemBuildProgress * 100}%; height: 100%; transition: width 0.1s ease-out;"></div>
             </div>
             ` : ''}
+            <div class="slot-breakdown-list" style="margin-top: 4px;">
+                ${slotItemsHtml}
+            </div>
         </div>
         `;
     } else {
@@ -979,12 +1071,57 @@ function renderDecisionDebugger(n) {
     if (dec.rules && dec.rules.length > 0) {
         dec.rules.forEach((r, idx) => {
             let isFired = (dec.firedRuleIndex === idx);
+            let badgeText = '⏸️ Inactive';
+            let badgeClass = 'blocked';
+            let badgeTitle = 'Conditions not met';
+
+            if (r.passed) {
+                if (isFired) {
+                    badgeText = '⚡ Executed';
+                    badgeClass = 'fired';
+                    badgeTitle = 'Action triggered on this tick';
+                } else if (dec.firedRuleIndex !== undefined && dec.firedRuleIndex !== null && dec.firedRuleIndex !== idx) {
+                    badgeText = '✓ Ready';
+                    badgeClass = 'ready';
+                    badgeTitle = `Conditions met, but Rule #${dec.firedRuleIndex + 1} was prioritized first`;
+                } else if (dec.meristem && dec.meristem.isBuilding) {
+                    badgeText = '🏗️ Building';
+                    badgeClass = 'ready';
+                    badgeTitle = `Node is currently busy constructing a bud at slot #${dec.meristem.activeSlot} (${Math.round(dec.meristem.progress * 100)}%)`;
+                } else if (n) {
+                    let totalSlots = (typeof n.getMeristemSlots === 'function') ? n.getMeristemSlots() : 6;
+                    let openSlots = [];
+                    for (let s = 0; s < totalSlots; s++) {
+                        if (s !== n.parentSlotIndex && (!n.occupiedSlots || !n.occupiedSlots[s]) && (!n.firedSlots || !n.firedSlots[s])) {
+                            openSlots.push(s);
+                        }
+                    }
+                    if (openSlots.length === 0) {
+                        badgeText = '🔒 Slots Full';
+                        badgeClass = 'blocked';
+                        badgeTitle = 'Conditions met, but all growth slots on this node have already fired or are occupied';
+                    } else if (dec.meristem && !dec.meristem.isMature) {
+                        badgeText = '🌱 Maturing';
+                        badgeClass = 'ready';
+                        badgeTitle = `Conditions met, waiting for node size to reach maturity (${Math.round((dec.meristem.maturityFraction || 0) * 100)}%)`;
+                    } else {
+                        badgeText = '✓ Ready';
+                        badgeClass = 'ready';
+                        badgeTitle = 'Conditions met (ready in standby)';
+                    }
+                } else {
+                    badgeText = '✓ Ready';
+                    badgeClass = 'ready';
+                    badgeTitle = 'Conditions met';
+                }
+            }
+
             html += `
                 <div class="debug-rule-card ${isFired ? 'fired' : ''}">
                     <div class="debug-rule-header">
                         <span class="debug-rule-title">Rule #${idx + 1}</span>
-                        <span class="debug-rule-status-badge ${r.passed ? (isFired ? 'fired' : 'ready') : 'blocked'}">
-                            ${r.passed ? (isFired ? '⚡ Executed' : '✓ Ready') : '⏸️ Inactive'}
+                        <span class="debug-rule-status-badge ${badgeClass}" title="${badgeTitle}">
+                            ${badgeText}
                         </span>
                     </div>
                     <div class="debug-cond-list">

@@ -405,17 +405,31 @@
 
                 <!-- Bottom Action Footer -->
                 <div class="seed-creator-footer"
-                    style="padding: 10px 15px; border-top: 1px solid var(--border-glass); background: rgba(0,0,0,0.25); display: flex; gap: 8px; align-items: center; border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-lg);">
+                    style="padding: 10px 15px; border-top: 1px solid var(--border-glass); background: rgba(0,0,0,0.3); display: flex; gap: 8px; align-items: center; border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-lg); flex-wrap: wrap;">
                     <button class="btn btn-secondary" id="btn-sc-save-to-book"
-                        style="flex:1; font-size:0.72rem; padding: 7px 8px; background: rgba(168,85,247,0.12); color:#c084fc; border-color:rgba(168,85,247,0.25);"
-                        title="Save currently edited parameters as a permanent seed in the Seed Book">💾 Save to
-                        Book</button>
+                        style="font-size:0.72rem; padding: 7px 8px; background: rgba(168,85,247,0.12); color:#c084fc; border-color:rgba(168,85,247,0.25);"
+                        title="Save currently edited parameters as a permanent seed in the Seed Book">💾 Save</button>
                     <button class="btn btn-secondary" id="btn-sc-apply-spawns"
-                        style="flex:1; font-size:0.72rem; padding: 7px 8px;"
+                        style="font-size:0.72rem; padding: 7px 8px;"
                         title="Set custom config for all future mouse creation tool clicks">✨ Set Active</button>
-                    <button class="btn btn-primary" id="btn-sc-spawn-seed"
-                        style="flex:1.2; font-size:0.72rem; padding: 7px 8px; background:var(--green); color:#07090e; font-weight:700;"
-                        title="Reset world and spawn this seed at center">🌱 Spawn Seed</button>
+
+                    <div style="display:flex; align-items:center; gap:4px; margin-left:auto;">
+                        <input type="number" id="input-sc-spawn-count" value="1" min="1" max="100" style="width:44px; text-align:center; padding:5px 2px; font-size:0.72rem; border-radius:var(--radius-sm); background:rgba(0,0,0,0.4); color:var(--text-main); border:1px solid var(--border-glass);" title="Number of selected seeds to spawn">
+                        <button class="btn btn-primary" id="btn-sc-spawn-seed"
+                            style="font-size:0.72rem; padding: 7px 10px; background:var(--green); color:#07090e; font-weight:700;"
+                            title="Spawn only the currently selected seed species">🌱 Spawn Selected</button>
+                    </div>
+
+                    <div style="display:flex; align-items:center; gap:4px;">
+                        <input type="number" id="input-sc-random-count" value="5" min="1" max="100" style="width:44px; text-align:center; padding:5px 2px; font-size:0.72rem; border-radius:var(--radius-sm); background:rgba(0,0,0,0.4); color:var(--text-main); border:1px solid var(--border-glass);" title="Number of random seeds to spawn">
+                        <button class="btn btn-secondary" id="btn-sc-spawn-random"
+                            style="font-size:0.72rem; padding: 7px 10px; background:rgba(56,189,248,0.12); color:var(--accent); font-weight:600;"
+                            title="Add random seeds from the library into the world">🎲 Add Random</button>
+                    </div>
+
+                    <button class="btn btn-secondary" id="btn-sc-clear-seeds"
+                        style="font-size:0.72rem; padding: 7px 8px; color:#f87171; border-color:rgba(239,68,68,0.3);"
+                        title="Clear all free unattached seeds from world">🧹 Clear Seeds</button>
                 </div>
             </div>
 
@@ -506,10 +520,35 @@
                             <button class="btn btn-secondary" id="btn-test-chain" title="Spawn root→stem→leaf chain">
                                 🧪 Test Chain
                             </button>
-                            <button class="btn btn-secondary" id="btn-reset" title="Reset to seed node">
+                            <button class="btn btn-secondary" id="btn-reset" title="Reset world to 1 selected seed">
                                 ↺ Reset
                             </button>
                         </div>
+
+                        <!-- Seed Spawner & Management Suite -->
+                        <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border-glass); display:flex; flex-direction:column; gap:6px;">
+                            <div style="display:flex; gap:6px; align-items:center;">
+                                <input type="number" id="input-sidebar-spawn-count" value="1" min="1" max="100" style="width:44px; text-align:center; padding:5px 2px; font-size:0.72rem; border-radius:var(--radius-sm); background:rgba(0,0,0,0.3); color:var(--text-main); border:1px solid var(--border-glass);" title="Quantity of selected seeds to spawn">
+                                <button class="btn btn-primary" id="btn-sidebar-spawn-selected" style="flex:1; font-size:0.72rem; padding:6px 8px; background:var(--green); color:#07090e; font-weight:700;" title="Spawn selected seed species">
+                                    🌱 Spawn Selected
+                                </button>
+                            </div>
+                            <div style="display:flex; gap:6px; align-items:center;">
+                                <input type="number" id="input-sidebar-random-count" value="5" min="1" max="100" style="width:44px; text-align:center; padding:5px 2px; font-size:0.72rem; border-radius:var(--radius-sm); background:rgba(0,0,0,0.3); color:var(--text-main); border:1px solid var(--border-glass);" title="Quantity of random seeds to spawn">
+                                <button class="btn btn-secondary" id="btn-sidebar-spawn-random" style="flex:1; font-size:0.72rem; padding:6px 8px; background:rgba(56,189,248,0.12); color:var(--accent); font-weight:600;" title="Spawn random seeds from library">
+                                    🎲 Add Random Seeds
+                                </button>
+                            </div>
+                            <div style="display:flex; gap:6px;">
+                                <button class="btn btn-secondary" id="btn-sidebar-clear-seeds" style="flex:1; font-size:0.70rem; padding:5px 6px; color:#f87171;" title="Remove all free unattached seeds">
+                                    🧹 Clear Seeds
+                                </button>
+                                <button class="btn btn-secondary" id="btn-sidebar-clear-all" style="flex:1; font-size:0.70rem; padding:5px 6px; color:#ef4444;" title="Clear all nodes from the world">
+                                    🗑️ Clear All
+                                </button>
+                            </div>
+                        </div>
+
                         <div style="display:flex; flex-direction:column; gap:6px; margin-top: 6px;">
                             <button class="btn btn-secondary" id="btn-seed-creator"
                                 title="Browse Seed Book library and design custom species"
