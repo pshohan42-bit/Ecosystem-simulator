@@ -14,7 +14,145 @@ let nodes = [];               // Master array storing all living and decomposing
 let seedNode = null;          // Reference to the root/origin node of the plant structure
 
 /**
- * Initializes/Resets the simulation, placing a single Seed Node in the center of the world.
+ * Creates and returns an independent seed node from a configuration object.
+ */
+function createSeedNodeFromDef(seedDef, sx, sy) {
+    if (!seedDef) return null;
+    let genome = new Genome(seedDef.id || "custom", seedDef.genomeParams || {}, seedDef.instructionRules || null);
+    let traits = (seedDef.traits && seedDef.traits.length === 8) ? [...seedDef.traits] : [0.10, 0.0, 0.0, 0.0, 0.35, 0.05, 0.50, 0.0];
+    let seedSize = seedDef.size || 6.0;
+    let waterFrac = seedDef.waterFrac !== undefined ? seedDef.waterFrac : 1.0;
+    let sugarFrac = seedDef.sugarFrac !== undefined ? seedDef.sugarFrac : 1.0;
+
+    let sn = new Node(sx, sy, genome, traits, null, Math.random() * Math.PI * 2);
+    sn.isAnchored = false;
+    sn.size = seedSize;
+    sn.generation = 1;
+    sn.mutationLog = [`🌱 Gen 1 Founder (${seedDef.name || 'Custom Seed'})`];
+
+    sn.water = sn.getWaterCapacity() * waterFrac;
+    sn.sugar = sn.getSugarCapacity() * sugarFrac;
+    return sn;
+}
+
+/**
+ * Spawns a given number of ONLY the currently selected seed species.
+ * @param {number} count Number of seeds to spawn
+ * @param {boolean} clearFirst If true, clears existing nodes first
+ */
+function spawnSelectedSeeds(count = 1, clearFirst = false) {
+    if (clearFirst) {
+        nodes = [];
+        selectedNode = null;
+        if (typeof nodeRecorder !== 'undefined') nodeRecorder.clear();
+    }
+
+    let seedDef = (typeof customSeedConfig !== 'undefined' && customSeedConfig)
+        ? customSeedConfig
+        : ((typeof seedBookLibrary !== 'undefined' && seedBookLibrary.length > 0) ? seedBookLibrary[0] : (typeof DEFAULT_SEED_BOOK !== 'undefined' ? DEFAULT_SEED_BOOK[0] : null));
+
+    if (!seedDef) return [];
+
+    let cx = (typeof WORLD_W !== 'undefined') ? WORLD_W / 2 : 1920;
+    let cy = (typeof WORLD_H !== 'undefined') ? WORLD_H / 2 : 1200;
+    let marginX = 120;
+    let marginY = 140;
+
+    let createdNodes = [];
+    for (let i = 0; i < count; i++) {
+        let sx, sy;
+        if (count === 1) {
+            sx = cx;
+            sy = cy;
+        } else if (count <= 5) {
+            sx = cx + (Math.random() - 0.5) * 180;
+            sy = cy + (Math.random() - 0.5) * 180;
+        } else {
+            sx = marginX + Math.random() * ((typeof WORLD_W !== 'undefined' ? WORLD_W : 3840) - marginX * 2);
+            sy = marginY + Math.random() * ((typeof WORLD_H !== 'undefined' ? WORLD_H : 2400) - marginY * 2);
+        }
+
+        let sn = createSeedNodeFromDef(seedDef, sx, sy);
+        if (sn) {
+            if (nodes.length === 0 && i === 0) seedNode = sn;
+            nodes.push(sn);
+            createdNodes.push(sn);
+        }
+    }
+
+    if (typeof updateAllSignalEmissions === 'function') {
+        updateAllSignalEmissions(nodes);
+        propagateAllSignals(nodes);
+    }
+    totalNodes = nodes.length;
+    return createdNodes;
+}
+
+/**
+ * Spawns a given number of RANDOM seed species from the seed library.
+ * @param {number} count Number of random seeds to spawn
+ */
+function spawnRandomSeeds(count = 5) {
+    let availableSeeds = (typeof seedBookLibrary !== 'undefined' && Array.isArray(seedBookLibrary) && seedBookLibrary.length > 0)
+        ? seedBookLibrary
+        : (typeof DEFAULT_SEED_BOOK !== 'undefined' ? DEFAULT_SEED_BOOK : []);
+
+    if (availableSeeds.length === 0) return [];
+
+    let marginX = 120;
+    let marginY = 140;
+    let createdNodes = [];
+
+    for (let i = 0; i < count; i++) {
+        let randIdx = Math.floor(Math.random() * availableSeeds.length);
+        let seedDef = availableSeeds[randIdx];
+        let sx = marginX + Math.random() * ((typeof WORLD_W !== 'undefined' ? WORLD_W : 3840) - marginX * 2);
+        let sy = marginY + Math.random() * ((typeof WORLD_H !== 'undefined' ? WORLD_H : 2400) - marginY * 2);
+
+        let sn = createSeedNodeFromDef(seedDef, sx, sy);
+        if (sn) {
+            if (nodes.length === 0) seedNode = sn;
+            nodes.push(sn);
+            createdNodes.push(sn);
+        }
+    }
+
+    if (typeof updateAllSignalEmissions === 'function') {
+        updateAllSignalEmissions(nodes);
+        propagateAllSignals(nodes);
+    }
+    totalNodes = nodes.length;
+    return createdNodes;
+}
+
+/**
+ * Clears free/unattached seeds from the world.
+ */
+function clearAllSeeds(freeOnly = true) {
+    if (freeOnly) {
+        nodes = nodes.filter(n => {
+            let isConnectedPlant = (n.parentNode !== null) || (n.childNodes && n.childNodes.length > 0);
+            return isConnectedPlant;
+        });
+    } else {
+        nodes = nodes.filter(n => n.traits[6] <= 0.40);
+    }
+    selectedNode = null;
+    totalNodes = nodes.length;
+}
+
+/**
+ * Clears all nodes and organisms from the simulation.
+ */
+function clearAllNodes() {
+    nodes = [];
+    selectedNode = null;
+    if (typeof nodeRecorder !== 'undefined') nodeRecorder.clear();
+    totalNodes = 0;
+}
+
+/**
+ * Initializes/Resets the simulation, placing a single Seed Node of the selected seed in the center.
  */
 function initSimulation() {
     simIsPaused = false;
@@ -29,71 +167,7 @@ function initSimulation() {
         );
     }
 
-    // Place the origin coordinate at the exact horizontal and vertical center of the window
-    let cx = WORLD_W / 2;
-    let cy = WORLD_H / 2;
-
-    if (typeof Genome !== 'undefined' && typeof Node !== 'undefined') {
-        let availableSeeds = (typeof seedBookLibrary !== 'undefined' && Array.isArray(seedBookLibrary) && seedBookLibrary.length > 0)
-            ? seedBookLibrary
-            : (typeof DEFAULT_SEED_BOOK !== 'undefined' ? DEFAULT_SEED_BOOK : []);
-
-        let totalSeedsToSpawn = 20;
-        let marginX = 120;
-        let marginY = 140;
-
-        for (let i = 0; i < totalSeedsToSpawn; i++) {
-            let seedDef;
-            let sx, sy;
-
-            if (i === 0 && typeof customSeedConfig !== 'undefined' && customSeedConfig) {
-                // First seed is the active selected seed placed near the center
-                seedDef = customSeedConfig;
-                sx = cx + (Math.random() - 0.5) * 60;
-                sy = cy + (Math.random() - 0.5) * 60;
-            } else {
-                // Pick a random species from the diverse seed library
-                let randIdx = (availableSeeds.length > 0) ? Math.floor(Math.random() * availableSeeds.length) : 0;
-                seedDef = availableSeeds[randIdx] || {
-                    id: "seed1",
-                    name: "Pioneer Seed",
-                    size: 6.0,
-                    waterFrac: 1.0,
-                    sugarFrac: 1.0,
-                    traits: [0.10, 0.0, 0.0, 0.0, 0.35, 0.05, 0.50, 0.0],
-                    genomeParams: {},
-                    instructionRules: []
-                };
-                sx = marginX + Math.random() * (WORLD_W - marginX * 2);
-                sy = marginY + Math.random() * (WORLD_H - marginY * 2);
-            }
-
-            let genome = new Genome(seedDef.id || "seed1", seedDef.genomeParams || {}, seedDef.instructionRules || null);
-            let traits = (seedDef.traits && seedDef.traits.length === 8) ? [...seedDef.traits] : [0.10, 0.0, 0.0, 0.0, 0.35, 0.05, 0.50, 0.0];
-            let seedSize = seedDef.size || 6.0;
-            let waterFrac = seedDef.waterFrac !== undefined ? seedDef.waterFrac : 1.0;
-            let sugarFrac = seedDef.sugarFrac !== undefined ? seedDef.sugarFrac : 1.0;
-
-            let sn = new Node(sx, sy, genome, traits, null, Math.random() * Math.PI * 2);
-            sn.isAnchored = false;
-            sn.size = seedSize;
-            sn.generation = 1;
-            sn.mutationLog = [`🌱 Gen 1 Founder (${seedDef.name || 'Pioneer Seed'})`];
-
-            sn.water = sn.getWaterCapacity() * waterFrac;
-            sn.sugar = sn.getSugarCapacity() * sugarFrac;
-
-            if (i === 0) seedNode = sn;
-            nodes.push(sn);
-        }
-
-        if (typeof updateAllSignalEmissions === 'function') {
-            updateAllSignalEmissions(nodes);
-            propagateAllSignals(nodes);
-        }
-    }
-
-    totalNodes = nodes.length;
+    spawnSelectedSeeds(1, true);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -479,7 +553,11 @@ function updateSimulation() {
         }
     }
 
-    // === STEP 2: SIGNAL RECEPTION & PROPAGATION ===
+    // === STEP 2: SIGNAL EMISSION & PROPAGATION ===
+    // Broadcast latest trait signals from all living nodes, then diffuse across connectors to neighbors
+    if (typeof updateAllSignalEmissions === 'function') {
+        updateAllSignalEmissions(nodes);
+    }
     if (typeof propagateAllSignals === 'function') {
         propagateAllSignals(nodes);
     }
@@ -489,11 +567,6 @@ function updateSimulation() {
     computeWaterFlow();
     computeSugarFlow();
     updateConnectors();
-
-    // === STEP 5: SIGNAL EMISSION ===
-    if (typeof updateAllSignalEmissions === 'function') {
-        updateAllSignalEmissions(nodes);
-    }
 
     // === STEP 5.5: PHYSICS RESOLUTION ===
     computePhysics();
@@ -533,6 +606,19 @@ function updateSimulation() {
             }
         }
 
+        // Subterranean root organs anchor firmly into the ground ONLY once they have matured
+        if (!n.isAnchored && n.traits[5] > 0.4) {
+            let matThreshold = (n.genome && typeof n.genome.sizeMaturityThreshold === 'number')
+                ? n.genome.sizeMaturityThreshold
+                : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.sizeMaturityThreshold) ? WorldGenome.constants.sizeMaturityThreshold : 0.75);
+            if (n.size >= sizeCap * matThreshold) {
+                n.isAnchored = true;
+                if (n.lastDecision && n.lastDecision.events) {
+                    n.lastDecision.events.push(`⚓ Root organ reached maturity (${n.size.toFixed(1)} / ${(sizeCap * matThreshold).toFixed(1)}) and anchored into substrate`);
+                }
+            }
+        }
+
         if (nodeAudit && n === inspectedNode) {
             nodeAudit.growth = {
                 grew: grew,
@@ -551,13 +637,6 @@ function updateSimulation() {
         let n = nodes[i];
         if (!n.alive) continue;
 
-        // If the node is currently actively building a meristem bud, let it finish construction before accepting new triggers
-        if (n.meristemBuildProgress > 0 && n.activeBuildSlot !== undefined) {
-            continue;
-        }
-
-        n.wantsToGrow = false;
-
         // Trace rules for inspected node
         if (nodeAudit && n === inspectedNode && n.genome && n.genome.instructionRules) {
             let ruleTraces = [];
@@ -568,17 +647,26 @@ function updateSimulation() {
             nodeAudit.rules = ruleTraces;
         }
 
+        // If the node is currently actively building a meristem bud, let it finish construction before accepting new triggers
+        if (n.meristemBuildProgress > 0 && n.activeBuildSlot !== undefined) {
+            continue;
+        }
+
+        n.wantsToGrow = false;
+
         if (n.genome.compiledRules) {
             for (let rIdx = 0; rIdx < n.genome.compiledRules.length; rIdx++) {
                 let rule = n.genome.compiledRules[rIdx];
                 if (rule.check(n)) {
-                    rule.execute(n); // Executes action
-                    if (nodeAudit && n === inspectedNode) {
-                        nodeAudit.firedRuleIndex = rIdx;
-                    }
-                    if (n.wantsToGrow) {
-                        // Once a growth action is queued for this tick, stop evaluating subsequent rules
-                        break;
+                    let executed = rule.execute(n); // Executes action and returns true if an action took effect
+                    if (executed) {
+                        if (nodeAudit && n === inspectedNode) {
+                            nodeAudit.firedRuleIndex = rIdx;
+                        }
+                        if (n.wantsToGrow) {
+                            // Once a growth action is queued for this tick, stop evaluating subsequent lower-priority rules
+                            break;
+                        }
                     }
                 }
             }
@@ -596,25 +684,33 @@ function updateSimulation() {
         // Spawn requirements: rule activated growth flag, and size reaches maturity threshold
         let matThreshold = (n.genome && typeof n.genome.sizeMaturityThreshold === 'number')
             ? n.genome.sizeMaturityThreshold
-            : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.sizeMaturityThreshold) ? WorldGenome.constants.sizeMaturityThreshold : 0.75);
-        let isMature = n.size >= n.getSizeCap() * matThreshold;
+            : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.sizeMaturityThreshold) ? WorldGenome.constants.sizeMaturityThreshold : 0.20);
+        let isMature = (n.parentNode === null) || (n.size >= n.getSizeCap() * matThreshold) || (n.size >= 3.5);
         let isBuilding = n.meristemBuildProgress > 0 || n.activeBuildSlot !== undefined;
 
         if ((n.wantsToGrow && isMature) || isBuilding) {
 
             // If just starting, find a slot first
             if (n.meristemBuildProgress === 0.0 && n.activeBuildSlot === undefined) {
-                let totalSlots = n.getMeristemSlots();
-                let defaultOrder = (n.genome && n.genome.slotFiringOrder) ? n.genome.slotFiringOrder : [0, 1, 5, 2, 4, 3];
+                let totalSlots = (typeof n.getMeristemSlots === 'function') ? n.getMeristemSlots() : 6;
+                let order = (n.genome && Array.isArray(n.genome.slotFiringOrder)) ? n.genome.slotFiringOrder : [0, 1, 5, 2, 4, 3];
                 let slotsToCheck = [];
-                if (n.growTargetSlot !== null && n.growTargetSlot !== undefined) {
-                    slotsToCheck = [n.growTargetSlot, ...defaultOrder.filter(s => s !== n.growTargetSlot)];
-                } else {
-                    slotsToCheck = defaultOrder;
+                if (n.growTargetSlot !== null && n.growTargetSlot !== undefined && n.growTargetSlot >= 0 && n.growTargetSlot < totalSlots) {
+                    slotsToCheck.push(n.growTargetSlot);
+                }
+                for (let s of order) {
+                    if (s >= 0 && s < totalSlots && !slotsToCheck.includes(s)) {
+                        slotsToCheck.push(s);
+                    }
+                }
+                for (let s = 0; s < totalSlots; s++) {
+                    if (!slotsToCheck.includes(s)) {
+                        slotsToCheck.push(s);
+                    }
                 }
 
                 for (let s of slotsToCheck) {
-                    if (s >= 0 && s < totalSlots && s !== n.parentSlotIndex && !n.occupiedSlots[s] && (!n.firedSlots || !n.firedSlots[s])) {
+                    if (s >= 0 && s < totalSlots && s !== n.parentSlotIndex && (!n.occupiedSlots || !n.occupiedSlots[s]) && (!n.firedSlots || !n.firedSlots[s])) {
                         n.activeBuildSlot = s;
                         break;
                     }
@@ -624,7 +720,7 @@ function updateSimulation() {
                     // No open slot found, abort
                     n.wantsToGrow = false;
                     n.growTargetSlot = null;
-                    continue; // skip to next node
+                    continue;
                 }
             }
 
@@ -663,11 +759,11 @@ function updateSimulation() {
 
                     let fallbackBias = [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125];
                     let bias = n.growBias || n.genome.startingChildAllocation || fallbackBias;
+                    let childTraits = bias;
 
                     // Check if spawning an offspring reproductive seed (reproduction event)
                     let isReproductiveSeed = (bias[6] > 0.30);
                     let childGenome = n.genome;
-                    let childTraits = bias;
                     let childGeneration = n.generation || 1;
                     let childMutationLog = (n.mutationLog && n.mutationLog.length > 0) ? [...n.mutationLog] : ['🌱 Lineage Origin Baseline'];
 
@@ -703,12 +799,23 @@ function updateSimulation() {
                     child.mutationLog = childMutationLog;
                     if (childGenome) childGenome.mutationLog = childMutationLog;
 
-                    // Only subterranean Root organs anchor into the ground; seeds, leaves, branches float freely
-                    child.isAnchored = (child.traits[5] > 0.4);
+                    // Newborn organs start unanchored; root organs anchor only when matured
+                    child.isAnchored = false;
 
-                    // The parent spent resources gradually, child gets small endowment
-                    child.sugar = buildCost * 0.1;
-                    child.water = buildCost * 0.1;
+                    // Provision child organ with resources from parent
+                    if (child.traits[6] > 0.40) {
+                        // Reproductive seed: parent commits substantial stored reserves to provision offspring payload
+                        let endowmentSugar = Math.min(n.sugar * 0.45, child.getSugarCapacity() * 0.45);
+                        let endowmentWater = Math.min(n.water * 0.45, child.getWaterCapacity() * 0.45);
+                        n.sugar = Math.max(0, n.sugar - endowmentSugar);
+                        n.water = Math.max(0, n.water - endowmentWater);
+                        child.sugar = Math.max(buildCost * 0.1, endowmentSugar);
+                        child.water = Math.max(buildCost * 0.1, endowmentWater);
+                    } else {
+                        // Vegetative buds receive small starting endowment
+                        child.sugar = buildCost * 0.1;
+                        child.water = buildCost * 0.1;
+                    }
 
                     // Align the child's parent connector pointing directly back to parent
                     child.parentSlotIndex = Math.floor(child.getMeristemSlots() / 2);
@@ -718,6 +825,17 @@ function updateSimulation() {
                     n.firedSlots[s] = true;
                     n.childNodes.push(child);
                     nodes.push(child);
+
+                    // Immediately broadcast signals from the newborn organ and propagate to parent
+                    if (typeof emitNodeSignals === 'function') {
+                        emitNodeSignals(child);
+                    }
+                    if (typeof updateAllSignalEmissions === 'function') {
+                        updateAllSignalEmissions(nodes);
+                    }
+                    if (typeof propagateAllSignals === 'function') {
+                        propagateAllSignals(nodes);
+                    }
 
                     if (n.lastDecision && n.lastDecision.events) {
                         n.lastDecision.events.push(`🌱 Spawned child node #${child.id} at slot #${s}`);
@@ -750,8 +868,9 @@ function updateSimulation() {
         let deathStress = (n.genome && typeof n.genome.deathStressThreshold === 'number')
             ? n.genome.deathStressThreshold
             : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.deathStressThreshold) ? WorldGenome.constants.deathStressThreshold : 1.0);
-        if (n.water <= 0 || n.sugar <= 0 ||
-            n.stress > deathStress ||
+
+        if (n.stress >= deathStress ||
+            (n.size <= 0.8 && n.parentNode) ||
             n.age > n.getMaxAge()) {
             n.alive = false;
         }
@@ -777,8 +896,6 @@ function updateSimulation() {
         } else if (inspectedNode.wantsToGrow) {
             if (!isMature) {
                 statusDiag = `⚠️ Budding Blocked: Immature size (${inspectedNode.size.toFixed(1)} / ${(inspectedNode.getSizeCap() * matThresh).toFixed(1)} needed, ${Math.round(inspectedNode.size / (inspectedNode.getSizeCap() * matThresh) * 100)}%)`;
-            } else if (inspectedNode.growTargetSlot !== null && inspectedNode.firedSlots && inspectedNode.firedSlots[inspectedNode.growTargetSlot]) {
-                statusDiag = `⚠️ Slot #${inspectedNode.growTargetSlot} has already fired (Single-firing invariant)`;
             } else {
                 statusDiag = `Seeking open radial slot to initiate budding...`;
             }
@@ -869,12 +986,15 @@ const SpatialHashGrid = {
 
         for (let i = 0; i < nodeList.length; i++) {
             let n = nodeList[i];
+            if (!n || typeof n.x !== 'number' || typeof n.y !== 'number' || isNaN(n.x) || isNaN(n.y)) continue;
             let cx = Math.floor(n.x * inv);
             let cy = Math.floor(n.y * inv);
-            if (cx < 0) cx = 0; else if (cx >= cols) cx = cols - 1;
-            if (cy < 0) cy = 0; else if (cy >= rows) cy = rows - 1;
+            if (isNaN(cx) || cx < 0) cx = 0; else if (cx >= cols) cx = cols - 1;
+            if (isNaN(cy) || cy < 0) cy = 0; else if (cy >= rows) cy = rows - 1;
             let idx = cy * cols + cx;
-            this.buckets[idx].push(n);
+            if (this.buckets[idx]) {
+                this.buckets[idx].push(n);
+            }
         }
     },
 
@@ -1139,13 +1259,19 @@ function computePhysics() {
         // Stiff joints pull children back towards their genetic slot orientation.
         for (let i = 0; i < nodes.length; i++) {
             let p = nodes[i];
+            if (!p) continue;
 
             // Compute baseline global rotation based on connector direction angle
             if (p.parentNode && !p.isDetached) {
                 let dx = p.x - p.parentNode.x;
                 let dy = p.y - p.parentNode.y;
                 let angFromParent = Math.atan2(dy, dx);
-                p.baseAngle = angFromParent - p.parentSlotIndex * p.getSlotIntervalAngle() - Math.PI;
+                let pSlot = (p.parentSlotIndex !== null && p.parentSlotIndex !== undefined) ? p.parentSlotIndex : 3;
+                let slotAng = (typeof p.getSlotIntervalAngle === 'function') ? p.getSlotIntervalAngle() : Math.PI / 3;
+                p.baseAngle = angFromParent - pSlot * slotAng - Math.PI;
+            }
+            if (typeof p.baseAngle !== 'number' || isNaN(p.baseAngle)) {
+                p.baseAngle = -Math.PI / 2;
             }
 
             // Apply angular restoration torque to children
@@ -1154,7 +1280,8 @@ function computePhysics() {
                 if (!c || c.isDetached) continue;
 
                 // Target orientation based on slots and base angle
-                let targetAngle = p.baseAngle + slotIdx * p.getSlotIntervalAngle();
+                let slotAng = (typeof p.getSlotIntervalAngle === 'function') ? p.getSlotIntervalAngle() : Math.PI / 3;
+                let targetAngle = p.baseAngle + Number(slotIdx) * slotAng;
 
                 let dx = c.x - p.x;
                 let dy = c.y - p.y;
@@ -1167,19 +1294,22 @@ function computePhysics() {
 
                 let dist = Math.sqrt(dx * dx + dy * dy);
                 let baseAngStiff = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.angularSpringStiffness !== undefined) ? WorldGenome.constants.angularSpringStiffness : 0.15;
-                let restoreStiffness = baseAngStiff * c.getStructuralRigidity(); // Trait-based rigidity
+                let rigidity = (typeof c.getStructuralRigidity === 'function') ? c.getStructuralRigidity() : 1.0;
+                let restoreStiffness = baseAngStiff * rigidity;
 
                 // Calculate restoration force vectors
                 let fx = -Math.sin(currentAngle) * dAng * dist * restoreStiffness;
                 let fy = Math.cos(currentAngle) * dAng * dist * restoreStiffness;
 
-                if (!c.isAnchored) {
-                    c.x += fx;
-                    c.y += fy;
-                }
-                if (!p.isAnchored) {
-                    p.x -= fx;
-                    p.y -= fy;
+                if (!isNaN(fx) && !isNaN(fy)) {
+                    if (!c.isAnchored) {
+                        c.x += fx;
+                        c.y += fy;
+                    }
+                    if (!p.isAnchored) {
+                        p.x -= fx;
+                        p.y -= fy;
+                    }
                 }
             }
         }

@@ -195,11 +195,15 @@ class Genome {
                 },
                 execute: (node) => {
                     try {
+                        let anySuccess = false;
                         for (let i = 0; i < actFuncs.length; i++) {
-                            actFuncs[i](node);
+                            let res = actFuncs[i](node);
+                            if (res) anySuccess = true;
                         }
+                        return anySuccess;
                     } catch (e) {
                         // Fail-safe wrapper prevents crashes
+                        return false;
                     }
                 }
             });
@@ -209,19 +213,36 @@ class Genome {
     /**
      * Formats human-readable summary of actions in a rule.
      */
-    describeActions(actions) {
+    describeActions(actions, node = null) {
         if (!actions || !Array.isArray(actions) || actions.length === 0) return "No Action";
         let traitNames = ['Photo', 'Branch', 'Motile', 'Defense', 'Storage', 'Root', 'Seed', 'Sensing'];
         return actions.map(act => {
             if (act.type === 'GROW_MERISTEM') {
                 let slotText = act.slot !== undefined ? `Slot #${act.slot}` : 'Best Slot';
+                let fallbackNotice = '';
+                if (node && act.slot !== undefined) {
+                    let totalSlots = (typeof node.getMeristemSlots === 'function') ? node.getMeristemSlots() : 6;
+                    let targetIsInvalid = act.slot >= totalSlots || act.slot === node.parentSlotIndex || (node.occupiedSlots && node.occupiedSlots[act.slot]) || (node.firedSlots && node.firedSlots[act.slot]);
+                    if (targetIsInvalid) {
+                        let order = (node.genome && Array.isArray(node.genome.slotFiringOrder)) ? node.genome.slotFiringOrder : [0, 1, 5, 2, 4, 3];
+                        let slotsToCheck = [];
+                        for (let s of order) { if (s >= 0 && s < totalSlots && !slotsToCheck.includes(s)) slotsToCheck.push(s); }
+                        for (let s = 0; s < totalSlots; s++) { if (!slotsToCheck.includes(s)) slotsToCheck.push(s); }
+                        let fallbackSlot = slotsToCheck.find(s => s !== node.parentSlotIndex && (!node.occupiedSlots || !node.occupiedSlots[s]) && (!node.firedSlots || !node.firedSlots[s]));
+                        if (fallbackSlot !== undefined) {
+                            fallbackNotice = ` (➔ Fallback to Slot #${fallbackSlot})`;
+                        } else {
+                            fallbackNotice = ' (🔒 All Slots Spent)';
+                        }
+                    }
+                }
                 let domTrait = '';
                 if (Array.isArray(act.bias)) {
                     let maxIdx = 0, maxV = -1;
                     act.bias.forEach((v, i) => { if (v > maxV) { maxV = v; maxIdx = i; } });
                     if (maxV > 0.3) domTrait = ` (${traitNames[maxIdx]} Bias)`;
                 }
-                return `🌱 Grow Bud at ${slotText}${domTrait}`;
+                return `🌱 Grow Bud at ${slotText}${domTrait}${fallbackNotice}`;
             }
             if (act.type === 'DETACH') return `⚡ Detach from Parent (Dispersal)`;
             if (act.type === 'DIE') return `💀 Trigger Cellular Death (Apoptosis)`;
@@ -252,6 +273,10 @@ class Genome {
             } else if (cond.type === 'ENV') {
                 if (cond.left === 'light' && typeof getLightAt === 'function') {
                     leftVal = getLightAt(node.x, node.y);
+                } else if ((cond.left === 'water' || cond.left === 'moisture') && typeof getWaterAt === 'function') {
+                    leftVal = getWaterAt(node.x, node.y);
+                } else if (cond.left === 'nutrients' && typeof getNutrientsAt === 'function') {
+                    leftVal = getNutrientsAt(node.x, node.y);
                 }
             } else if (cond.type === 'SIGNAL') {
                 let ch = this.parseSignalChannel(cond.left);
@@ -274,8 +299,12 @@ class Genome {
                 } else if (cond.right.type === 'ENV') {
                     if (cond.right.left === 'light' && typeof getLightAt === 'function') {
                         rightVal = getLightAt(node.x, node.y);
+                    } else if ((cond.right.left === 'water' || cond.right.left === 'moisture') && typeof getWaterAt === 'function') {
+                        rightVal = getWaterAt(node.x, node.y);
+                    } else if (cond.right.left === 'nutrients' && typeof getNutrientsAt === 'function') {
+                        rightVal = getNutrientsAt(node.x, node.y);
                     }
-                    rightLabel = 'light';
+                    rightLabel = cond.right.left || 'env';
                 }
             }
 
@@ -308,7 +337,7 @@ class Genome {
             });
         }
 
-        let actionDesc = this.describeActions(rule.actions);
+        let actionDesc = this.describeActions(rule.actions, node);
 
         return {
             ruleIndex: ruleIndex,
@@ -355,6 +384,8 @@ class Genome {
             }
             if (cond.type === "ENV") {
                 if (cond.left === "light" && typeof getLightAt === 'function') return getLightAt(node.x, node.y);
+                if ((cond.left === "water" || cond.left === "moisture") && typeof getWaterAt === 'function') return getWaterAt(node.x, node.y);
+                if (cond.left === "nutrients" && typeof getNutrientsAt === 'function') return getNutrientsAt(node.x, node.y);
                 return 0;
             }
             if (cond.type === "SIGNAL") {
@@ -375,6 +406,8 @@ class Genome {
                 }
                 if (cond.right.type === "ENV" && node) {
                     if (cond.right.left === "light" && typeof getLightAt === 'function') return getLightAt(node.x, node.y);
+                    if ((cond.right.left === "water" || cond.right.left === "moisture") && typeof getWaterAt === 'function') return getWaterAt(node.x, node.y);
+                    if (cond.right.left === "nutrients" && typeof getNutrientsAt === 'function') return getNutrientsAt(node.x, node.y);
                     return 0;
                 }
             }
@@ -393,17 +426,21 @@ class Genome {
      * Compiles an action JSON object into a safe execution closure.
      */
     compileAction(act) {
-        if (!act || typeof act !== 'object') return () => { };
+        if (!act || typeof act !== 'object') return () => false;
 
         // === DIE ===
         if (act.type === "DIE") {
-            return (n) => { if (n) n.alive = false; };
+            return (n) => {
+                if (!n || !n.alive) return false;
+                n.alive = false;
+                return true;
+            };
         }
 
         // === DETACH ===
         if (act.type === "DETACH") {
             return (n) => {
-                if (!n) return;
+                if (!n || n.isDetached || !n.parentNode) return false;
                 if (typeof detachNode === 'function') {
                     detachNode(n, true);
                 } else if (n.parentNode) {
@@ -414,51 +451,67 @@ class Genome {
                     n.isDetached = false;
                     if (n.connector) n.connector.thickness = 0;
                 }
+                return true;
             };
         }
 
         // === GROW MERISTEM ===
         if (act.type === "GROW_MERISTEM") {
             return (n) => {
-                if (!n) return;
+                if (!n) return false;
                 let targetSlot = (act.slot !== undefined) ? act.slot : null;
 
-                // If a specific slot is targeted and already spent, yield to subsequent ready rules
-                if (targetSlot !== null) {
-                    if (n.occupiedSlots && n.occupiedSlots[targetSlot]) return;
-                    if (n.firedSlots && n.firedSlots[targetSlot]) return;
-                } else {
-                    // If generic growth, verify that at least one slot remains open
-                    let totalSlots = n.getMeristemSlots();
-                    let order = (n.genome && n.genome.slotFiringOrder) ? n.genome.slotFiringOrder : [0, 1, 5, 2, 4, 3];
-                    let hasFreeSlot = false;
-                    for (let s of order) {
-                        if (s >= 0 && s < totalSlots && s !== n.parentSlotIndex && !n.occupiedSlots[s] && (!n.firedSlots || !n.firedSlots[s])) {
-                            hasFreeSlot = true;
-                            break;
-                        }
-                    }
-                    if (!hasFreeSlot) return;
+                let totalSlots = (typeof n.getMeristemSlots === 'function') ? n.getMeristemSlots() : 6;
+                let order = (n.genome && Array.isArray(n.genome.slotFiringOrder)) ? n.genome.slotFiringOrder : [0, 1, 5, 2, 4, 3];
+
+                // Build candidate slot list covering ALL valid radial slots 0..totalSlots-1
+                let slotsToCheck = [];
+                if (targetSlot !== null && targetSlot !== undefined && targetSlot >= 0 && targetSlot < totalSlots) {
+                    slotsToCheck.push(targetSlot);
                 }
+                for (let s of order) {
+                    if (s >= 0 && s < totalSlots && !slotsToCheck.includes(s)) {
+                        slotsToCheck.push(s);
+                    }
+                }
+                for (let s = 0; s < totalSlots; s++) {
+                    if (!slotsToCheck.includes(s)) {
+                        slotsToCheck.push(s);
+                    }
+                }
+
+                let chosenSlot = null;
+                for (let s of slotsToCheck) {
+                    if (s >= 0 && s < totalSlots && s !== n.parentSlotIndex && (!n.occupiedSlots || !n.occupiedSlots[s]) && (!n.firedSlots || !n.firedSlots[s])) {
+                        chosenSlot = s;
+                        break;
+                    }
+                }
+
+                // If all candidate slots on this node are spent or occupied, abort without claiming growth
+                if (chosenSlot === null) return false;
 
                 n.wantsToGrow = true;
                 n.growBias = act.bias;
-                n.growTargetSlot = targetSlot;
+                n.growTargetSlot = chosenSlot;
+                return true;
             };
         }
 
         // === ADJUST PROPERTY ===
         if (act.type === "ADJUST_PROPERTY") {
             return (n) => {
-                if (!n) return;
+                if (!n) return false;
                 let cost = 1.0;
                 if (n.sugar >= cost) {
                     n.sugar -= cost;
                     n[act.prop + "Mod"] = (n[act.prop + "Mod"] || 0) + (act.amount || 0);
+                    return true;
                 }
+                return false;
             };
         }
 
-        return (n) => { };
+        return (n) => false;
     }
 }
