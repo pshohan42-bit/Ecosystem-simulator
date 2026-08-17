@@ -31,7 +31,7 @@ const MutationEngine = {
         ],
         operators: ['GT', 'LT', 'EQ'],
         signalChannels: ['photo', 'branch', 'storage', 'root', 'seed'],
-        envProperties: ['light'],
+        envProperties: ['light', 'water'],
         actionTypes: ['GROW_MERISTEM', 'ADJUST_PROPERTY', 'DETACH', 'DIE']
     },
 

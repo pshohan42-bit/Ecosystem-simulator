@@ -23,15 +23,17 @@ class Node {
     constructor(x, y, genome, traitMatrix, parentNode = null, directionAngle = 0) {
         // === IDENTITY ===
         this.id = nextNodeId++;
-        this.x = x; // Current X coordinate in physics engine
-        this.y = y; // Current Y coordinate in physics engine
+        let safeX = (typeof x === 'number' && !isNaN(x)) ? x : (typeof WORLD_W !== 'undefined' ? WORLD_W / 2 : 1920);
+        let safeY = (typeof y === 'number' && !isNaN(y)) ? y : (typeof WORLD_H !== 'undefined' ? WORLD_H / 2 : 1200);
+        this.x = safeX; // Current X coordinate in physics engine
+        this.y = safeY; // Current Y coordinate in physics engine
 
         // === VERLET INTEGRATION PHYSICS STATE ===
         // Instead of storing velocity directly (vx, vy), Verlet physics derives
         // velocity by subtracting the previous frame's coordinates (px, py) from the current.
-        this.px = x; // Previous frame X coordinate
-        this.py = y; // Previous frame Y coordinate
-        this.baseAngle = directionAngle; // Absolute angular orientation of the node relative to parent (radians)
+        this.px = safeX; // Previous frame X coordinate
+        this.py = safeY; // Previous frame Y coordinate
+        this.baseAngle = (typeof directionAngle === 'number' && !isNaN(directionAngle)) ? directionAngle : -Math.PI / 2; // Absolute angular orientation
 
         this.age = 0; // Lifespan counter measured in simulation ticks
         this.alive = true; // State flag; dead nodes decompose and eventually disappear

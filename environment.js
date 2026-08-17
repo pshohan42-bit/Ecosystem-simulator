@@ -280,6 +280,19 @@ function getLightAt(wx, wy) {
     return envParams.ambientFloor + (1 - envParams.ambientFloor) * daylightLevel() * (1 - shadow * envParams.shadowStrength);
 }
 
+function getWaterAt(wx, wy) {
+    let { col, row } = worldToCell(wx, wy);
+    if (!inBounds(col, row)) return 0;
+    let cap = envParams.waterMaxCapacity * (hydroZoneGrid[row] ? hydroZoneGrid[row][col] : 1.0);
+    return cap > 0 ? constrain(waterField[row][col] / cap, 0, 1) : 0;
+}
+
+function getNutrientsAt(wx, wy) {
+    let { col, row } = worldToCell(wx, wy);
+    if (!inBounds(col, row)) return 0;
+    return constrain(nutrientField[row][col], 0, 1);
+}
+
 function worldToCell(wx, wy) {
     return { col: floor(wx / TILE_SIZE), row: floor(wy / TILE_SIZE) };
 }
