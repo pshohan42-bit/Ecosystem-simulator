@@ -77,9 +77,9 @@ class Node {
         this.isDetached = false;       // True if physical connector has snapped or been severed
 
         // === RADIAL MERISTEM CLOCK GEOMETRY ===
-        // The clock face layout allows branches to emerge at precise intervals.
-        this.slotIntervalAngle = Math.PI / 3; // default: 60 degrees. Yields Math.PI*2 / (PI/3) = 6 slots.
-        this.parentSlotIndex = 3;             // Position pointing back to parent (6 o'clock)
+        // Clock face layout (6 slots): 0: 6 o'clock (Parent), 1: 8 o'clock, 2: 10 o'clock, 3: 12 o'clock, 4: 2 o'clock, 5: 4 o'clock.
+        this.slotIntervalAngle = Math.PI / 3; // 60 degrees. Yields 6 slots.
+        this.parentSlotIndex = parentNode ? 0 : null; // Slot 0 = 6 o'clock (points directly to parent)
         this.occupiedSlots = {};              // Maps integer slot index -> child Node reference
         this.firedSlots = {};                 // Developmental invariant: records all slots that have ever fired to prevent duplicate growth
         this.meristemBuildProgress = 0.0;     // Progress (0..1) toward completing the newborn bud
@@ -248,10 +248,6 @@ class Node {
         return this.getTraitWeightedValue(this.getTraitWeights().connectorThickness);
     }
 
-    getMeristemSlots() {
-        return Math.floor(this.getTraitWeightedValue(this.getTraitWeights().meristemSlots));
-    }
-
     // === TRAIT GETTERS FOR RULE EVALUATOR ===
     get traitPhoto() { return this.traits[0]; }
     get traitBranch() { return this.traits[1]; }
@@ -265,9 +261,7 @@ class Node {
     get traitSensing() { return this.traits[7]; }
 
     getSlotIntervalAngle() {
-        let slots = this.getMeristemSlots();
-        if (slots <= 0) return Math.PI * 2;
-        return (Math.PI * 2) / slots;
+        return Math.PI / 3; // Exactly 60 degrees (6 radial clock slots)
     }
 
     getConnectorLengthMultiplier() {
@@ -279,8 +273,7 @@ class Node {
     }
 
     getMeristemSlots() {
-        let raw = this.getTraitWeightedValue(this.getTraitWeights().meristemSlots);
-        return Math.max(2, Math.round(raw));
+        return 6; // Standard 6-slot radial clock architecture (0: 6 o'clock .. 5: 4 o'clock)
     }
 
     getMeristemLikelihood() {
@@ -325,6 +318,20 @@ class Node {
             }
         }
         return neighbors;
+    }
+
+    /**
+     * Finds the root ancestor of this plant organism by following parent links.
+     * @returns {Node} The root organism node.
+     */
+    getRootOrganism() {
+        let curr = this;
+        let visited = new Set();
+        while (curr.parentNode && !curr.isDetached && !visited.has(curr.parentNode)) {
+            visited.add(curr);
+            curr = curr.parentNode;
+        }
+        return curr;
     }
 
     /**

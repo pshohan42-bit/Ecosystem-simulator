@@ -12,7 +12,7 @@ class Genome {
         this.speciesId = speciesId || "seed1";
 
         // === BIOPHYSICAL CONSTANTS & PHYSIOLOGY ===
-        this.sizeMaturityThreshold = 0.35;
+        this.sizeMaturityThreshold = 0.95;
         this.hydraulicConductivity = 1.0;
         this.sugarConductivity = 0.6;
         this.transpirationRate = 0.003;

@@ -82,53 +82,6 @@ function drawFields() {
             rect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE + 1, TILE_SIZE + 1);
         }
     }
-
-    // ── Field Value Text Overlay (when zoomed in) ───────────────────────
-    // Show water and nutrient values on tiles so you can debug field behavior
-    if (envParams.showFieldValues && camZoom > 0.8) {
-        textAlign(CENTER, CENTER);
-        noStroke();
-
-        // Skip tiles for readability: show every Nth tile based on zoom
-        let skip = camZoom > 2.0 ? 1 : 2;
-
-        for (let r = r0; r <= r1; r += skip) {
-            for (let c = c0; c <= c1; c += skip) {
-                let cx = c * TILE_SIZE + TILE_SIZE * 0.5;
-                let cy = r * TILE_SIZE + TILE_SIZE * 0.5;
-
-                let wVal = waterField[r][c];
-                let nVal = nutrientField[r][c];
-
-                // Compute background luminance to choose text color
-                let bgLum = ((waterField[r][c] / envParams.waterMaxCapacity) * 0.4 + nutrientField[r][c] * 0.3) * daylightLevel();
-
-                // Water value — use bright cyan on dark bg, dark blue on light bg
-                if (envParams.showWater) {
-                    let tSize = max(7, TILE_SIZE * 0.35);
-                    textSize(tSize);
-                    if (bgLum > 0.4) {
-                        fill(0, 30, 120, 220);  // dark blue on light background
-                    } else {
-                        fill(100, 200, 255, 220);  // bright cyan on dark background
-                    }
-                    text(nf(wVal, 0, 2), cx, cy - TILE_SIZE * 0.15);
-                }
-
-                // Nutrient value — use bright orange on dark bg, dark brown on light bg
-                if (envParams.showNutrients) {
-                    let tSize = max(6, TILE_SIZE * 0.28);
-                    textSize(tSize);
-                    if (bgLum > 0.4) {
-                        fill(100, 40, 0, 200);     // dark brown on light background
-                    } else {
-                        fill(255, 180, 60, 200);   // bright orange on dark background
-                    }
-                    text('n' + nf(nVal, 0, 2), cx, cy + TILE_SIZE * 0.25);
-                }
-            }
-        }
-    }
 }
 
 function screenToWorld(sx, sy) {
@@ -339,22 +292,6 @@ function drawNodes() {
             strokeWeight(1 / camZoom);
             noFill();
             circle(n.x, n.y, visualSize * 2 + 6 / camZoom);
-        }
-
-        // Debug text on zoom
-        if (n.alive && camZoom > 1.2) {
-            fill(255, 255, 255, 180);
-            noStroke();
-            textSize(10 / camZoom);
-            textAlign(LEFT, CENTER);
-            let txt = `ID: ${n.id}\nΨw: ${nf(n.getWaterPotential(), 1, 2)}\nΨs: ${nf(n.getSugarPotential(), 1, 2)}\nTur: ${nf(n.turgor, 1, 2)}\nStr: ${nf(n.stress, 1, 2)}`;
-            if (envParams.showSignals && typeof getDominantReceivedSignal === 'function') {
-                let domSig = getDominantReceivedSignal(n);
-                if (domSig.value > 0.01) {
-                    txt += `\nSig: ${domSig.name} (${nf(domSig.value, 1, 2)})`;
-                }
-            }
-            text(txt, n.x + visualSize + 4 / camZoom, n.y);
         }
     }
 

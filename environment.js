@@ -20,7 +20,7 @@ let envParams = {
     showNutrients: false,
     showLight: true,
     showClouds: true,
-    showFieldValues: true,  // Show field values when zoomed in
+    showFieldValues: false,  // Show field values overlay disabled
     showSignals: false,     // Toggle 8-signal visualizer overlay
     signalChannel: 'all',   // Active signal channel to visualize: 'all' or 0..7
     waterMaxCapacity: 120.0, // 5x Higher groundwater capacity (from 24.0 -> 120.0)

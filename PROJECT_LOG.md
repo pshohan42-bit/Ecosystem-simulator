@@ -73,3 +73,43 @@ Cellular, biophysical ecosystem simulator modeling plants and cellular organisms
 ## [2026-08-17 22:29]
 - Did: Eliminated 1-tick signal propagation lag by ordering signal emission before propagation and broadcasting newborn organ signals immediately upon bud completion.
 - Why: Prevent seeds from queueing a second root bud before newly spawned roots broadcast inhibitory signals to their parent.
+
+## [2026-08-17 22:43]
+- Did: Redesigned meristem radial slot system to user clock convention: Slot 0 = 6 o'clock (Parent Connection), Slot 1 = 8 o'clock (Lower-L), Slot 2 = 10 o'clock (Upper-L), Slot 3 = 12 o'clock (Forward Apical), Slot 4 = 2 o'clock (Upper-R), Slot 5 = 4 o'clock (Lower-R).
+- Why: Comply with user directive for intuitive, biologically grounded clock-face radial branching orientation.
+
+## [2026-08-17 23:12]
+- Did: Fixed slot angular interval to exactly 60 degrees (`Math.PI / 3`) across all node types and added '+ Add Condition' and '+ Add Action' buttons inside rule cards in the Seed Creator UI.
+- Why: Trait weighting previously degraded root/leaf slot counts to 4 slots (90 degrees), and user requested in-card condition editing.
+
+## [2026-08-17 23:57]
+- Did: Updated Creeping Tendril Vine default genome to user JSON spec (storage v23), added auto-saving for Universal Laws (v5 trait weights / v2 constants), added complete LocalStorage persistence for right sidebar controls.
+- Why: Comply with user directives for custom default seed, universal laws persistence, and persistent sidebar UI state.
+
+## [2026-08-18 00:00]
+- Did: Coupled photosynthesis sugar creation to water consumption (`photosynthesisWaterRatio = 0.8`), configured Save Seed to replace existing seeds in-place by ID, and removed whole-plant meristem concurrency restriction.
+- Why: Comply with user directives for biochemical water stoichiometry during sugar production, preventing duplicate seed creation on save, and allowing independent per-node meristem growth.
+
+## [2026-08-18 00:08]
+- Did: Implemented physical stress and density metrics (interpenetration compression, neighbor crowding, connector tension), integrated physical stress into cell stress and mortality (`deathStressThreshold = 0.85`), inhibited physical cell growth and meristem budding under high physical stress/crowding or spatial obstruction, and surfaced live metrics in the Node Inspector.
+- Why: Comply with user directive that physical stress and overcrowding inhibit growth, contribute to cumulative cell stress, and cause cell death under critical stress levels.
+
+## [2026-08-18 01:10]
+- Did: Enforced permanent `firedSlots` locking immediately on activation and preserved across detachment/decay, removed default override bug to ensure complete Seed Book persistence across reloads (storage v24), and added explicit 'Override Current' vs 'Save as New' choices in the Save Seed modal.
+- Why: Prevent spent slots from being unfired, guarantee user-saved species are never overwritten by defaults on reload, and give users clear control over updating vs cloning seeds.
+
+## [2026-08-18 01:33]
+- Did: Enforced strict parent node full physical maturity (`size >= sizeCap * 0.95`) before allowing meristem budding across Step 7, Step 8, and diagnostics (removed early 3.5/detached size bypasses; updated default threshold to 0.95 in genome, world laws, and seed book v25).
+- Why: Comply with user directive that parent nodes must reach full physical maturity before spawning new meristems.
+
+## [2026-08-18 01:56]
+- Did: Added user 'Tree' species blueprint into default Seed Book presets (storage v26) and removed the zoom-in debug text overlay displaying water potential and node metrics on the canvas.
+- Why: Comply with user directives to include Tree species in default library and clean up canvas visual clarity on zoom.
+
+## [2026-08-18 02:01]
+- Did: Removed the soil tile water/nutrient numerical value text overlay on zoom (`showFieldValues: false`), added deliberate long-duration seed pod synthesis (`seedBuildRate: 0.005`, `seedBuildCostMultiplier: 3.0`), and spawned attached seeds as small embryonic pods (`size = 2.0`) that must mature on the parent before detaching.
+- Why: Comply with user directives to eliminate water value text overlays and make seed development a substantial, long-term biological investment.
+
+## [2026-08-18 02:09]
+- Did: Fixed startup crash by removing trailing syntax bracket in `renderer.js`, and eliminated all meristem cancellation/decay code paths so an active meristem bud stays locked and merely pauses when resources are depleted until sugar/water recover.
+- Why: Comply with user directives to resolve initial crash and enforce that fired meristems can never be cancelled under low resources.

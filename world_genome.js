@@ -11,7 +11,7 @@ const DEFAULT_UNIVERSAL_TRAIT_WEIGHTS = {
     connectorLength: [1.0, 3.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0], // Branch spans longest
     connectorThickness: [2.0, 14.0, 2.0, 4.0, 8.0, 8.0, 4.0, 2.0], // Branch builds thickest wood
     structuralRigidity: [0.2, 1.0, 0.4, 0.8, 0.5, 0.8, 0.6, 0.3], // Branch has maximum structural rigidity
-    meristemSlots: [0.0, 6.0, 0.0, 0.0, 6.0, 4.0, 6.0, 0.0], // Branch, Storage, Root, Seed have radial slots
+    meristemSlots: [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0], // All cellular nodes have 6 radial clock slots (60 deg intervals)
     metabolicCost: [1.5, 0.4, 2.0, 1.0, 0.2, 0.8, 0.3, 1.0]  // Motile & Photo burn most; Storage & Seed lowest
 };
 
@@ -32,6 +32,18 @@ const UNIVERSAL_CONSTANT_DEFS = [
         max: 0.100,
         unit: 'sugar/tick',
         desc: 'Sugar generated per unit leaf trait per size per light intensity'
+    },
+    {
+        category: 'Harvesting',
+        catLabel: '🍃 Energy Harvesting & Absorption',
+        key: 'photosynthesisWaterRatio',
+        label: 'Photosynthesis Water Ratio',
+        default: 0.8,
+        step: 0.05,
+        min: 0.0,
+        max: 3.0,
+        unit: 'water/sugar',
+        desc: 'Water consumed per unit of sugar produced during photosynthesis'
     },
     {
         category: 'Harvesting',
@@ -138,19 +150,19 @@ const UNIVERSAL_CONSTANT_DEFS = [
         catLabel: '⚖️ Metabolism, Stress & Senescence',
         key: 'deathStressThreshold',
         label: 'Death Stress Threshold',
-        default: 1.0,
+        default: 0.85,
         step: 0.05,
         min: 0.20,
         max: 2.00,
         unit: 'stress',
-        desc: 'Critical stress level (from starvation/dehydration) causing cell death'
+        desc: 'Critical stress level (from starvation, dehydration, physical compression) causing cell death'
     },
     {
         category: 'Metabolism',
         catLabel: '⚖️ Metabolism, Stress & Senescence',
         key: 'stressTurgorWeight',
         label: 'Dehydration Stress Weight',
-        default: 0.5,
+        default: 0.4,
         step: 0.05,
         min: 0.0,
         max: 1.0,
@@ -162,12 +174,48 @@ const UNIVERSAL_CONSTANT_DEFS = [
         catLabel: '⚖️ Metabolism, Stress & Senescence',
         key: 'stressSugarWeight',
         label: 'Starvation Stress Weight',
-        default: 0.5,
+        default: 0.4,
         step: 0.05,
         min: 0.0,
         max: 1.0,
         unit: 'weight',
         desc: 'Relative impact of energy starvation (low sugar) on total cell stress'
+    },
+    {
+        category: 'Metabolism',
+        catLabel: '⚖️ Metabolism, Stress & Senescence',
+        key: 'stressPhysicalWeight',
+        label: 'Physical Stress Weight',
+        default: 0.5,
+        step: 0.05,
+        min: 0.0,
+        max: 1.0,
+        unit: 'weight',
+        desc: 'Relative impact of mechanical compression, crowding density, and tension strain on cell stress'
+    },
+    {
+        category: 'Metabolism',
+        catLabel: '⚖️ Metabolism, Stress & Senescence',
+        key: 'stressGrowthInhibition',
+        label: 'Stress Growth Block Limit',
+        default: 0.45,
+        step: 0.05,
+        min: 0.10,
+        max: 1.00,
+        unit: 'stress',
+        desc: 'Stress threshold above which physical expansion and meristem budding are inhibited'
+    },
+    {
+        category: 'Metabolism',
+        catLabel: '⚖️ Metabolism, Stress & Senescence',
+        key: 'densityCrowdingThreshold',
+        label: 'Crowding Density Limit',
+        default: 0.50,
+        step: 0.05,
+        min: 0.10,
+        max: 1.00,
+        unit: 'density',
+        desc: 'Local neighbor crowding fraction that induces physical stress and suppresses growth'
     },
     {
         category: 'Metabolism',
@@ -236,7 +284,7 @@ const UNIVERSAL_CONSTANT_DEFS = [
         catLabel: '🌱 Physical Growth & Meristems',
         key: 'sizeMaturityThreshold',
         label: 'Maturity Threshold',
-        default: 0.35,
+        default: 0.95,
         step: 0.05,
         min: 0.10,
         max: 1.00,
@@ -278,6 +326,30 @@ const UNIVERSAL_CONSTANT_DEFS = [
         max: 0.500,
         unit: 'prog/tick',
         desc: 'Build progress added per tick toward completing a child bud'
+    },
+    {
+        category: 'Growth',
+        catLabel: '🌱 Physical Growth & Meristems',
+        key: 'seedBuildRate',
+        label: 'Seed Build Speed',
+        default: 0.005,
+        step: 0.001,
+        min: 0.001,
+        max: 0.050,
+        unit: 'prog/tick',
+        desc: 'Build progress per tick when generating a reproductive seed pod; lower values make seed creation deliberate'
+    },
+    {
+        category: 'Growth',
+        catLabel: '🌱 Physical Growth & Meristems',
+        key: 'seedBuildCostMultiplier',
+        label: 'Seed Build Cost Multiplier',
+        default: 3.0,
+        step: 0.2,
+        min: 1.0,
+        max: 10.0,
+        unit: '× cost',
+        desc: 'Resource investment multiplier required to synthesize high-density reproductive seeds'
     },
 
     // ── 5. Decomposition & Soil Recycling ──
@@ -439,7 +511,7 @@ const WorldGenome = {
 
     saveTraitWeights: function () {
         try {
-            localStorage.setItem('ecosystem_universal_trait_weights_v4', JSON.stringify(this.traitWeights));
+            localStorage.setItem('ecosystem_universal_trait_weights_v5', JSON.stringify(this.traitWeights));
         } catch (e) {
             console.warn("Could not save universal trait weights:", e);
         }
@@ -447,7 +519,7 @@ const WorldGenome = {
 
     saveConstants: function () {
         try {
-            localStorage.setItem('ecosystem_universal_constants_v1', JSON.stringify(this.constants));
+            localStorage.setItem('ecosystem_universal_constants_v2', JSON.stringify(this.constants));
         } catch (e) {
             console.warn("Could not save universal constants:", e);
         }
@@ -463,12 +535,14 @@ const WorldGenome = {
 
     loadTraitWeights: function () {
         try {
-            let saved = localStorage.getItem('ecosystem_universal_trait_weights_v4');
+            let saved = localStorage.getItem('ecosystem_universal_trait_weights_v5');
             if (saved) {
                 let parsed = JSON.parse(saved);
                 if (parsed && typeof parsed === 'object') {
                     Object.assign(this.traitWeights, parsed);
                 }
+            } else {
+                this.saveTraitWeights();
             }
         } catch (e) {
             console.warn("Could not load universal trait weights:", e);
@@ -477,12 +551,14 @@ const WorldGenome = {
 
     loadConstants: function () {
         try {
-            let saved = localStorage.getItem('ecosystem_universal_constants_v1');
+            let saved = localStorage.getItem('ecosystem_universal_constants_v2');
             if (saved) {
                 let parsed = JSON.parse(saved);
                 if (parsed && typeof parsed === 'object') {
                     Object.assign(this.constants, parsed);
                 }
+            } else {
+                this.saveConstants();
             }
         } catch (e) {
             console.warn("Could not load universal constants:", e);

@@ -328,7 +328,55 @@ function buildGraphLegend() {
 // UI CONTROLS WIRING
 // ─────────────────────────────────────────────────────────────────────────────
 
+const SIDEBAR_SETTINGS_KEY = 'ecosystem_sidebar_settings_v1';
+
+function saveSidebarSettings() {
+    try {
+        let settings = {
+            envParams: envParams,
+            mutation: (typeof MutationEngine !== 'undefined' && MutationEngine.config) ? {
+                enabled: MutationEngine.config.enabled,
+                mutationRate: MutationEngine.config.mutationRate,
+                traitDriftRate: MutationEngine.config.traitDriftRate,
+                ruleMutationChance: MutationEngine.config.ruleMutationChance,
+                baseLifespan: MutationEngine.config.baseLifespan
+            } : null,
+            spawnSelectedCount: parseInt(document.getElementById('input-sidebar-spawn-count')?.value) || 1,
+            spawnRandomCount: parseInt(document.getElementById('input-sidebar-random-count')?.value) || 5
+        };
+        localStorage.setItem(SIDEBAR_SETTINGS_KEY, JSON.stringify(settings));
+    } catch (e) {
+        console.warn("Could not save sidebar settings:", e);
+    }
+}
+
+function loadSidebarSettings() {
+    try {
+        let saved = localStorage.getItem(SIDEBAR_SETTINGS_KEY);
+        if (!saved) return;
+        let s = JSON.parse(saved);
+        if (s.envParams && typeof s.envParams === 'object') {
+            Object.assign(envParams, s.envParams);
+        }
+        if (s.mutation && typeof MutationEngine !== 'undefined' && MutationEngine.config) {
+            Object.assign(MutationEngine.config, s.mutation);
+        }
+        if (s.spawnSelectedCount) {
+            let el = document.getElementById('input-sidebar-spawn-count');
+            if (el) el.value = s.spawnSelectedCount;
+        }
+        if (s.spawnRandomCount) {
+            let el = document.getElementById('input-sidebar-random-count');
+            if (el) el.value = s.spawnRandomCount;
+        }
+    } catch (e) {
+        console.warn("Could not load sidebar settings:", e);
+    }
+}
+
 function initSidebar() {
+    loadSidebarSettings();
+
     function bindSlider(id, valId, toParam, min, max) {
         let sl = document.getElementById(id);
         let lbl = document.getElementById(valId);
@@ -338,6 +386,7 @@ function initSidebar() {
             let mapped = min + (max - min) * t;
             toParam(mapped);
             lbl.textContent = nf(t, 1, 2);
+            saveSidebarSettings();
         });
     }
 
@@ -349,6 +398,7 @@ function initSidebar() {
             let val = parseFloat(sl.value);
             toParam(val);
             lbl.textContent = formatFn(val);
+            saveSidebarSettings();
         });
     }
 
@@ -362,6 +412,7 @@ function initSidebar() {
             btn.classList.toggle('on', envParams[key]);
             btn.classList.toggle('btn-primary', envParams[key]);
             btn.classList.toggle('btn-secondary', !envParams[key]);
+            saveSidebarSettings();
         });
     }
 
@@ -373,10 +424,29 @@ function initSidebar() {
     bindToggle('toggle-field-values', 'showFieldValues');
     bindToggle('toggle-signals', 'showSignals');
 
+    // Sync toggle buttons with loaded envParams
+    function syncToggleBtn(id, key) {
+        let btn = document.getElementById(id);
+        if (btn && envParams[key] !== undefined) {
+            btn.textContent = envParams[key] ? 'ON' : 'OFF';
+            btn.classList.toggle('on', envParams[key]);
+            btn.classList.toggle('btn-primary', envParams[key]);
+            btn.classList.toggle('btn-secondary', !envParams[key]);
+        }
+    }
+    syncToggleBtn('toggle-water', 'showWater');
+    syncToggleBtn('toggle-nutrients', 'showNutrients');
+    syncToggleBtn('toggle-light', 'showLight');
+    syncToggleBtn('toggle-clouds', 'showClouds');
+    syncToggleBtn('toggle-field-values', 'showFieldValues');
+    syncToggleBtn('toggle-signals', 'showSignals');
+
     let selSignalChannel = document.getElementById('select-signal-channel');
     if (selSignalChannel) {
+        if (envParams.signalChannel) selSignalChannel.value = envParams.signalChannel;
         selSignalChannel.addEventListener('change', () => {
             envParams.signalChannel = selSignalChannel.value;
+            saveSidebarSettings();
         });
     }
 
@@ -396,6 +466,20 @@ function initSidebar() {
 
     bindSlider('sl-day-speed', 'val-day-speed', v => envParams.daySpeed = v, 0, 0.0005);
     bindSlider('sl-shadow', 'val-shadow', v => envParams.shadowStrength = v, 0, 1.0);
+
+    // Sync direct water sliders from loaded envParams
+    function syncDirectSlider(id, valId, val, formatFn = (v => v.toFixed(2))) {
+        let sl = document.getElementById(id);
+        let lbl = document.getElementById(valId);
+        if (sl && val !== undefined) sl.value = val;
+        if (lbl && val !== undefined) lbl.textContent = formatFn(val);
+    }
+    syncDirectSlider('sl-water-capacity', 'val-water-capacity', envParams.waterMaxCapacity, v => v.toFixed(1));
+    syncDirectSlider('sl-water-regen', 'val-water-regen', envParams.waterRegen, v => v.toFixed(5));
+    syncDirectSlider('sl-water-diffusion', 'val-water-diffusion', envParams.waterDiffusion, v => v.toFixed(2));
+    syncDirectSlider('sl-water-intensity', 'val-water-intensity', envParams.waterIntensity, v => v.toFixed(2));
+    syncDirectSlider('sl-water-scale', 'val-water-scale', envParams.waterScale, v => v.toFixed(1));
+    syncDirectSlider('sl-water-contrast', 'val-water-contrast', envParams.waterContrast, v => v.toFixed(1));
 
     // Play/Pause button
     let btnPlay = document.getElementById('btn-play-pause');
@@ -668,6 +752,7 @@ function initSidebar() {
                 MutationEngine.config.enabled = !MutationEngine.config.enabled;
                 toggleMut.innerText = MutationEngine.config.enabled ? 'ON' : 'OFF';
                 toggleMut.classList.toggle('on', MutationEngine.config.enabled);
+                saveSidebarSettings();
             }
         });
     }
@@ -681,6 +766,7 @@ function initSidebar() {
             if (typeof MutationEngine !== 'undefined') {
                 MutationEngine.config.mutationRate = val / 100.0;
             }
+            saveSidebarSettings();
         });
     }
 
@@ -693,6 +779,7 @@ function initSidebar() {
             if (typeof MutationEngine !== 'undefined') {
                 MutationEngine.config.traitDriftRate = val;
             }
+            saveSidebarSettings();
         });
     }
 
@@ -705,6 +792,7 @@ function initSidebar() {
             if (typeof MutationEngine !== 'undefined') {
                 MutationEngine.config.ruleMutationChance = val / 100.0;
             }
+            saveSidebarSettings();
         });
     }
 
@@ -718,6 +806,7 @@ function initSidebar() {
             if (typeof MutationEngine !== 'undefined') {
                 MutationEngine.config.baseLifespan = val;
             }
+            saveSidebarSettings();
         });
     }
 
@@ -807,8 +896,16 @@ function renderMetricsView(n) {
                 <span class="metric-value">${nf(n.turgor * 100, 1, 0)}%</span>
             </div>
             <div class="metric-card">
-                <span class="metric-label">Stress</span>
+                <span class="metric-label">Total Stress</span>
                 <span class="metric-value" style="color: ${n.stress > 0.5 ? 'var(--red, #ef4444)' : 'inherit'}">${nf(n.stress * 100, 1, 0)}%</span>
+            </div>
+            <div class="metric-card">
+                <span class="metric-label">Physical Stress</span>
+                <span class="metric-value" style="color: ${(n.physicalStress || 0) > 0.35 ? '#f59e0b' : 'inherit'}">${nf((n.physicalStress || 0) * 100, 1, 0)}%</span>
+            </div>
+            <div class="metric-card">
+                <span class="metric-label">Crowding Density</span>
+                <span class="metric-value" style="color: ${(n.crowdingDensity || 0) > 0.4 ? '#f59e0b' : 'inherit'}">${nf((n.crowdingDensity || 0) * 100, 1, 0)}%</span>
             </div>
         </div>
     `;
@@ -862,6 +959,7 @@ function renderMetricsView(n) {
 
         let totalSlots = (typeof n.getMeristemSlots === 'function') ? n.getMeristemSlots() : 6;
         let openSlotsCount = 0;
+        let clockLabels = ["6 o'clock", "8 o'clock", "10 o'clock", "12 o'clock", "2 o'clock", "4 o'clock"];
         let slotItemsHtml = '';
         for (let s = 0; s < totalSlots; s++) {
             let isParent = (s === n.parentSlotIndex);
@@ -869,6 +967,7 @@ function renderMetricsView(n) {
             let isBuildingThis = (n.activeBuildSlot === s && n.meristemBuildProgress > 0);
             let statusText = '';
             let statusColor = 'var(--text-muted)';
+            let clockDesc = clockLabels[s] || `${s * 60}°`;
 
             if (isParent) {
                 statusText = `🔗 Parent (${n.parentNode ? 'Node #' + n.parentNode.id : 'Root'})`;
@@ -891,7 +990,7 @@ function renderMetricsView(n) {
 
             slotItemsHtml += `
                 <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.66rem; padding: 2px 4px; background: rgba(255,255,255,0.02); border-radius: 3px; margin-bottom: 2px;">
-                    <span style="font-weight:600; color:var(--text-muted);">Slot #${s}</span>
+                    <span style="font-weight:600; color:var(--text-muted);">Slot #${s} <span style="font-weight:400; font-size:0.58rem; opacity:0.75; color:var(--text-muted);">(${clockDesc})</span></span>
                     <span style="color:${statusColor}; font-weight: 500;">${statusText}</span>
                 </div>
             `;
