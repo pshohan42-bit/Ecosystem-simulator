@@ -79,14 +79,20 @@ class Node {
         this.slotIntervalAngle = Math.PI / 3; // default: 60 degrees. Yields Math.PI*2 / (PI/3) = 6 slots.
         this.parentSlotIndex = 3;             // Position pointing back to parent (6 o'clock)
         this.occupiedSlots = {};              // Maps integer slot index -> child Node reference
+        this.firedSlots = {};                 // Developmental invariant: records all slots that have ever fired to prevent duplicate growth
+        this.meristemBuildProgress = 0.0;     // Progress (0..1) toward completing the newborn bud
+        this.activeBuildSlot = undefined;     // The specific clock face slot index being grown into
+
+        // === DECISION & BEHAVIOR DEBUGGING ===
+        // Stores real-time audit traces when selected in Node Explorer
+        this.decisionLog = [];                // Rolling ring buffer of recent tick audit records (max 50)
+        this.lastDecision = null;             // Most recent tick decision & rule evaluation breakdown
 
         // === GENOME RULE ENGINE STATE ===
         this.wantsToGrow = false; // Flag set by GROW_MERISTEM rule to request spawning
         this.growBias = null;     // Genome trait allocation parameters to pass to the newborn child
         this.growTargetSlot = null; // Specific slot index targeted for growth (if set by rule)
         this.sizeCapMod = 0;      // Local size limit modifier adjusted by the ADJUST_PROPERTY action
-        this.meristemBuildProgress = 0.0; // Gradual accumulation for spawning new branch
-        this.activeBuildSlot = undefined; // Slot selected when gradual build starts
 
         // === CONNECTOR SEGMENT ===
         // Represents the physical straw (xylem/phloem bridge) connecting this node to its parent.
@@ -166,10 +172,18 @@ class Node {
     }
 
     /**
+     * Normalizes current physical size to a 0..1 fraction of maximum size capacity.
+     */
+    get sizeRatio() {
+        let cap = this.getSizeCap();
+        return cap > 0 ? this.size / cap : 0;
+    }
+
+    /**
      * Returns 1 if attached to a parent node, 0 if free/autonomous root.
      */
     get isAttached() {
-        return this.parentNode !== null ? 1 : 0;
+        return (this.parentNode !== null && !this.isDetached) ? 1 : 0;
     }
 
     /**
@@ -185,7 +199,10 @@ class Node {
      * @returns {number}
      */
     getMaxAge() {
-        let base = (this.genome && typeof this.genome.maxAge === 'number') ? this.genome.maxAge : 25000;
+        let baseDefault = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.baseLifespan)
+            ? WorldGenome.constants.baseLifespan
+            : 25000;
+        let base = (this.genome && typeof this.genome.maxAge === 'number') ? this.genome.maxAge : baseDefault;
         // Free seeds (unattached): Dormant embryo protection (3x longer until germinated)
         if (this.traits[6] > 0.40 && !this.parentNode) return base * 3.0;
         // Wood / Branch structural nodes: Form persistent trunks (1.6x)
@@ -218,7 +235,10 @@ class Node {
      */
     getMetabolicRate() {
         let costMultiplier = this.getTraitWeightedValue(this.getTraitWeights().metabolicCost);
-        let baseResp = (this.genome && this.genome.baseRespirationRate) ? this.genome.baseRespirationRate : 0.002;
+        let worldResp = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.baseRespirationRate)
+            ? WorldGenome.constants.baseRespirationRate
+            : 0.002;
+        let baseResp = (this.genome && typeof this.genome.baseRespirationRate === 'number') ? this.genome.baseRespirationRate : worldResp;
         return baseResp * this.size * costMultiplier;
     }
 
@@ -256,8 +276,17 @@ class Node {
         return this.getTraitWeightedValue(this.getTraitWeights().structuralRigidity);
     }
 
+    getMeristemSlots() {
+        let raw = this.getTraitWeightedValue(this.getTraitWeights().meristemSlots);
+        return Math.max(2, Math.round(raw));
+    }
+
     getMeristemLikelihood() {
-        return this.getTraitWeightedValue(WorldGenome.meristemLikelihood);
+        let weights = (typeof WorldGenome !== 'undefined' && WorldGenome.meristemLikelihood)
+            ? WorldGenome.meristemLikelihood
+            : [0.0, 1.0, 0.0, 0.0, 1.0, 0.8, 1.0, 0.0];
+        let val = this.getTraitWeightedValue(weights);
+        return Math.max(0.15, val);
     }
 
     /**
@@ -294,5 +323,23 @@ class Node {
             }
         }
         return neighbors;
+    }
+
+    /**
+     * Records a structured decision and state audit record for this simulation tick.
+     * Maintains a rolling ring buffer of the last 50 decisions for live UI tracing.
+     * @param {number} tick - Simulation tick number
+     * @param {Object} record - Structured decision audit payload
+     */
+    recordDecision(tick, record) {
+        record.tick = tick;
+        record.timestamp = Date.now();
+        this.lastDecision = record;
+
+        if (!this.decisionLog) this.decisionLog = [];
+        this.decisionLog.push(record);
+        if (this.decisionLog.length > 50) {
+            this.decisionLog.shift(); // Keep latest 50 entries
+        }
     }
 }

@@ -294,15 +294,35 @@ function drawNodes() {
             let slotAngle = n.activeBuildSlot * n.getSlotIntervalAngle();
             let absoluteAngle = n.baseAngle + slotAngle;
             let visualSize = n.size * lerp(0.7, 1.0, n.turgor);
-            let distFromCenter = visualSize + (n.meristemBuildProgress * 2.0 / camZoom);
-            let budX = n.x + cos(absoluteAngle) * distFromCenter;
-            let budY = n.y + sin(absoluteAngle) * distFromCenter;
-            let budSize = visualSize * 0.05 * n.meristemBuildProgress;
+            let spawnDist = visualSize + 2.0;
+            let budX = n.x + cos(absoluteAngle) * spawnDist;
+            let budY = n.y + sin(absoluteAngle) * spawnDist;
+            
+            // Progressive swell from 35% to 80% of juvenile parent size
+            let budRadius = max(2.5, lerp(visualSize * 0.35, visualSize * 0.80, n.meristemBuildProgress));
 
-            fill(180, 230, 80, 220); // Bright bud color
-            stroke(100, 180, 50, 200);
-            strokeWeight(1 / camZoom);
-            circle(budX, budY, budSize * 2);
+            // Pulsing construction glow
+            let pulse = (sin(frameCount * 0.15) + 1) * 0.5;
+            let glowAlpha = 140 + pulse * 100;
+
+            push();
+            // Outer construction aura
+            stroke(56, 189, 248, glowAlpha);
+            strokeWeight((1.5 + pulse * 1.5) / camZoom);
+            fill(52, 211, 153, 200);
+            circle(budX, budY, budRadius * 2);
+
+            // Inner bud core
+            fill(250, 204, 21, 240);
+            noStroke();
+            circle(budX, budY, budRadius * 1.1);
+
+            // Radial progress indicator ring around the bud
+            stroke(255, 255, 255, 230);
+            strokeWeight(1.8 / camZoom);
+            noFill();
+            arc(budX, budY, budRadius * 2.6, budRadius * 2.6, -HALF_PI, -HALF_PI + TWO_PI * n.meristemBuildProgress);
+            pop();
         }
     }
 
@@ -345,13 +365,22 @@ function drawNodes() {
         let mWorld = screenToWorld(mouseX, mouseY);
 
         // Find if hovering over a valid potential parent node
+        let hoverMargin = 5 / camZoom;
         let hoverNode = null;
-        for (let n of nodes) {
-            if (n === newlyCreatedNode) continue;
-            let d = dist(mWorld.x, mWorld.y, n.x, n.y);
-            if (d <= n.size + (5 / camZoom)) {
-                hoverNode = n;
-                break;
+        if (typeof SpatialHashGrid !== 'undefined' && SpatialHashGrid.findNodeAt) {
+            let candidate = SpatialHashGrid.findNodeAt(mWorld.x, mWorld.y, hoverMargin);
+            if (candidate && candidate !== newlyCreatedNode) {
+                hoverNode = candidate;
+            }
+        }
+        if (!hoverNode) {
+            for (let n of nodes) {
+                if (n === newlyCreatedNode) continue;
+                let d = dist(mWorld.x, mWorld.y, n.x, n.y);
+                if (d <= n.size + hoverMargin) {
+                    hoverNode = n;
+                    break;
+                }
             }
         }
 

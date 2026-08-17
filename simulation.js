@@ -21,6 +21,14 @@ function initSimulation() {
     simTickCount = 0;
     nodes = [];
 
+    if (typeof SpatialHashGrid !== 'undefined') {
+        SpatialHashGrid.init(
+            typeof WORLD_W !== 'undefined' ? WORLD_W : 3840,
+            typeof WORLD_H !== 'undefined' ? WORLD_H : 2400,
+            80
+        );
+    }
+
     // Place the origin coordinate at the exact horizontal and vertical center of the window
     let cx = WORLD_W / 2;
     let cy = WORLD_H / 2;
@@ -125,7 +133,10 @@ function computeWaterFlow() {
         let gradient = childPsi - parentPsi;
 
         // Flow is proportional to gradient, connection thickness, and conductivity
-        let flowAmount = gradient * connector.thickness * n.genome.hydraulicConductivity;
+        let conductivity = (n.genome && typeof n.genome.hydraulicConductivity === 'number')
+            ? n.genome.hydraulicConductivity
+            : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.hydraulicConductivity) ? WorldGenome.constants.hydraulicConductivity : 1.0);
+        let flowAmount = gradient * connector.thickness * conductivity;
 
         // Safety Clamping: prevent transferring more resources than the source has, 
         // or exceeding the target's storage capacity.
@@ -176,7 +187,10 @@ function computeSugarFlow() {
         let gradient = childConc - parentConc;
 
         // Flow rate calculation
-        let flowAmount = gradient * connector.thickness * n.genome.sugarConductivity;
+        let conductivity = (n.genome && typeof n.genome.sugarConductivity === 'number')
+            ? n.genome.sugarConductivity
+            : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.sugarConductivity) ? WorldGenome.constants.sugarConductivity : 0.6);
+        let flowAmount = gradient * connector.thickness * conductivity;
 
         // Resource Clamping
         if (flowAmount > 0) {
@@ -215,7 +229,10 @@ function computeTranspiration() {
         let localLight = getLightAt(n.x, n.y);
 
         // transpiration = light_trait * local_light * base_transpiration_rate * node_size
-        let loss = n.traits[0] * localLight * n.genome.transpirationRate * n.size;
+        let transpRate = (n.genome && typeof n.genome.transpirationRate === 'number')
+            ? n.genome.transpirationRate
+            : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.transpirationRate) ? WorldGenome.constants.transpirationRate : 0.003);
+        let loss = n.traits[0] * localLight * transpRate * n.size;
         loss = min(loss, n.water); // clamp to actual water reserve
 
         n.water -= loss;
@@ -250,13 +267,18 @@ function detachNode(n, flingForce = true) {
             let randomScatter = (Math.random() - 0.5) * Math.PI * 1.6; // wide +/- 144 degree scatter
             let flingAngle = baseAngle + randomScatter;
 
-            // Ultra-high launch speed (70 - 110 px/tick) to fling it 500-800+ pixels across the entire world canvas
-            let speed = 70.0 + Math.random() * 40.0;
+            let minSpeed = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.seedFlingSpeedMin) ? WorldGenome.constants.seedFlingSpeedMin : 70.0;
+            let maxSpeed = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.seedFlingSpeedMax) ? WorldGenome.constants.seedFlingSpeedMax : 110.0;
+            let speed = minSpeed + Math.random() * Math.max(0, maxSpeed - minSpeed);
             let vx = Math.cos(flingAngle) * speed;
             let vy = Math.sin(flingAngle) * speed;
 
             n.px = n.x - vx;
             n.py = n.y - vy;
+
+            if (n.lastDecision && n.lastDecision.events) {
+                n.lastDecision.events.push(`⚡ Dispersed from parent at ${speed.toFixed(1)} px/tick`);
+            }
         }
     }
 
@@ -285,11 +307,18 @@ function updateConnectors() {
         let connector = n.connector;
         let totalFlow = n.connector_waterFlow + n.connector_sugarFlow;
 
+        let canalRate = (n.genome && typeof n.genome.canalizationRate === 'number')
+            ? n.genome.canalizationRate
+            : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.canalizationRate) ? WorldGenome.constants.canalizationRate : 0.03);
+        let decayRate = (n.genome && typeof n.genome.connectorDecayRate === 'number')
+            ? n.genome.connectorDecayRate
+            : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.connectorDecayRate) ? WorldGenome.constants.connectorDecayRate : 0.0008);
+
         // Thicken proportional to total combined flow
-        connector.thickness += n.genome.canalizationRate * totalFlow;
+        connector.thickness += canalRate * totalFlow;
 
         // Decays when flow drops below threshold
-        connector.thickness -= n.genome.connectorDecayRate * (1.0 - min(totalFlow, 1.0));
+        connector.thickness -= decayRate * (1.0 - min(totalFlow, 1.0));
 
         // Clamp to genetic limits
         connector.thickness = constrain(connector.thickness, 0, n.getConnectorThicknessCap());
@@ -320,27 +349,32 @@ function processDecomposition() {
             n.deathTick = simTickCount;
         }
 
+        let decompRate = (n.genome && typeof n.genome.decompositionRate === 'number')
+            ? n.genome.decompositionRate
+            : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.decompositionRate) ? WorldGenome.constants.decompositionRate : 0.005);
+        let soilEff = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.soilReturnEfficiency) ? WorldGenome.constants.soilReturnEfficiency : 0.01;
+
         // Calculate rate of resource return to the spatial grid
-        let waterRelease = n.water * n.genome.decompositionRate;
-        let sugarRelease = n.sugar * n.genome.decompositionRate;
+        let waterRelease = n.water * decompRate;
+        let sugarRelease = n.sugar * decompRate;
 
         if (waterRelease > 0.001) {
             let { col, row } = worldToCell(n.x, n.y);
             if (inBounds(col, row)) {
                 // Returns moisture directly back to soil cell
-                waterField[row][col] = min(envParams.waterMaxCapacity, waterField[row][col] + waterRelease * 0.01);
+                waterField[row][col] = min(envParams.waterMaxCapacity, waterField[row][col] + waterRelease * soilEff);
             }
             n.water -= waterRelease;
         }
 
         if (sugarRelease > 0.001) {
             // Sugar decomposes, depositing raw nutrient salts into the soil cell
-            depositNutrients(n.x, n.y, sugarRelease * 0.01);
+            depositNutrients(n.x, n.y, sugarRelease * soilEff);
             n.sugar -= sugarRelease;
         }
 
         // Increment decay progress
-        n.decompositionProgress = constrain(n.decompositionProgress + n.genome.decompositionRate, 0, 1);
+        n.decompositionProgress = constrain(n.decompositionProgress + decompRate, 0, 1);
 
         // If fully decomposed, release children and remove node from memory array
         if (n.decompositionProgress >= 1.0) {
@@ -365,6 +399,22 @@ function updateSimulation() {
 
     simTickCount++;
 
+    let inspectedNode = (typeof selectedNode !== 'undefined' && selectedNode)
+        ? selectedNode
+        : ((typeof isInspectorPinned !== 'undefined' && isInspectorPinned && typeof lastSelectedNode !== 'undefined') ? lastSelectedNode : null);
+    let nodeAudit = null;
+    if (inspectedNode && inspectedNode.alive) {
+        nodeAudit = {
+            tick: simTickCount,
+            metabolism: {},
+            growth: {},
+            rules: [],
+            meristem: {},
+            events: [],
+            intention: "Active"
+        };
+    }
+
     // === STEP 1: METABOLISM & RESOURCE COLLECTION ===
     for (let i = 0; i < nodes.length; i++) {
         let n = nodes[i];
@@ -382,15 +432,19 @@ function updateSimulation() {
 
         // Photosynthesis: Photo-heavy nodes (trait index 0) generate sugar under light
         let lightLvl = getLightAt(n.x, n.y);
-        let photoProduced = n.traits[0] * n.size * lightLvl * 0.015;
+        let photoEff = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.photosynthesisEfficiency) ? WorldGenome.constants.photosynthesisEfficiency : 0.015;
+        let photoProduced = n.traits[0] * n.size * lightLvl * photoEff;
         n.sugar = min(n.getSugarCapacity(), n.sugar + photoProduced);
 
         // Water absorption: Root-heavy nodes (trait index 5) absorb moisture from soil grid
         let thirst = n.getWaterCapacity() - n.water;
+        let gathered = 0;
         if (thirst > 0) {
-            let maxGather = 0.05 * n.size * (0.0001 + n.traits[5] * 2.0);
+            let rootBase = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.rootAbsorptionBase) ? WorldGenome.constants.rootAbsorptionBase : 0.05;
+            let rootMult = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.rootAbsorptionMultiplier) ? WorldGenome.constants.rootAbsorptionMultiplier : 2.0;
+            let maxGather = rootBase * n.size * (0.0001 + n.traits[5] * rootMult);
             let amount = min(thirst, maxGather);
-            let gathered = consumeWater(n.x, n.y, amount);
+            gathered = consumeWater(n.x, n.y, amount);
             n.water += gathered;
         }
 
@@ -399,11 +453,30 @@ function updateSimulation() {
 
         // Calculate Stress based on dehydration (low turgor) and starvation (low sugar)
         let sugarRatio = constrain(n.sugar / max(1, n.getSugarCapacity()), 0, 1);
-        n.stress = (1.0 - n.turgor) * 0.5 + (1.0 - sugarRatio) * 0.5;
+        let turgorWeight = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.stressTurgorWeight !== undefined) ? WorldGenome.constants.stressTurgorWeight : 0.5;
+        let sugarWeight = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.stressSugarWeight !== undefined) ? WorldGenome.constants.stressSugarWeight : 0.5;
+        n.stress = (1.0 - n.turgor) * turgorWeight + (1.0 - sugarRatio) * sugarWeight;
 
         // Save deltas for rule evaluation
         n.waterDelta = n.water - prevWater;
         n.sugarDelta = n.sugar - prevSugar;
+
+        if (nodeAudit && n === inspectedNode) {
+            nodeAudit.metabolism = {
+                respCost: respRate,
+                photoProduced: photoProduced,
+                waterGathered: gathered,
+                transpirationLoss: 0,
+                turgor: n.turgor,
+                stress: n.stress,
+                waterDelta: n.waterDelta,
+                sugarDelta: n.sugarDelta,
+                waterCap: n.getWaterCapacity(),
+                sugarCap: n.getSugarCapacity(),
+                water: n.water,
+                sugar: n.sugar
+            };
+        }
     }
 
     // === STEP 2: SIGNAL RECEPTION & PROPAGATION ===
@@ -431,17 +504,45 @@ function updateSimulation() {
         if (!n.alive) continue;
 
         // Spend resources to grow physical size up to maximum size limit
-        if (n.sugar > 0 && n.water > 0 && n.size < n.getSizeCap()) {
-            let growAmount = n.genome.growthRate * min(n.sugar, n.water);
+        let sizeCap = n.getSizeCap();
+        let isCapped = n.size >= sizeCap - 0.01;
+        let grew = false;
+        let growAmount = 0, sugarCost = 0, waterCost = 0;
+
+        if (n.sugar > 0 && n.water > 0 && !isCapped) {
+            let gRate = (n.genome && typeof n.genome.growthRate === 'number')
+                ? n.genome.growthRate
+                : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.growthRate) ? WorldGenome.constants.growthRate : 0.0005);
+            let gSugarCost = (n.genome && typeof n.genome.growthSugarCost === 'number')
+                ? n.genome.growthSugarCost
+                : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.growthSugarCost) ? WorldGenome.constants.growthSugarCost : 0.5);
+            let gWaterCost = (n.genome && typeof n.genome.growthWaterCost === 'number')
+                ? n.genome.growthWaterCost
+                : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.growthWaterCost) ? WorldGenome.constants.growthWaterCost : 0.5);
+
+            growAmount = gRate * min(n.sugar, n.water);
             let costMultiplier = WorldGenome.getGrowthCostMultiplier(n.size);
-            let sugarCost = growAmount * n.genome.growthSugarCost * costMultiplier;
-            let waterCost = growAmount * n.genome.growthWaterCost * costMultiplier;
+            sugarCost = growAmount * gSugarCost * costMultiplier;
+            waterCost = growAmount * gWaterCost * costMultiplier;
 
             if (n.sugar >= sugarCost && n.water >= waterCost) {
-                n.size = min(n.getSizeCap(), n.size + growAmount);
+                n.size = min(sizeCap, n.size + growAmount);
                 n.sugar -= sugarCost;
                 n.water -= waterCost;
+                grew = true;
             }
+        }
+
+        if (nodeAudit && n === inspectedNode) {
+            nodeAudit.growth = {
+                grew: grew,
+                growAmount: growAmount,
+                sugarCost: sugarCost,
+                waterCost: waterCost,
+                size: n.size,
+                sizeCap: sizeCap,
+                statusText: isCapped ? "Size Capped (Mature)" : (grew ? `Growing (+${growAmount.toFixed(4)} size)` : "Starved (Low Resources)")
+            };
         }
     }
 
@@ -457,12 +558,26 @@ function updateSimulation() {
 
         n.wantsToGrow = false;
 
+        // Trace rules for inspected node
+        if (nodeAudit && n === inspectedNode && n.genome && n.genome.instructionRules) {
+            let ruleTraces = [];
+            for (let rIdx = 0; rIdx < n.genome.instructionRules.length; rIdx++) {
+                let trace = n.genome.evaluateRuleWithTrace(rIdx, n);
+                if (trace) ruleTraces.push(trace);
+            }
+            nodeAudit.rules = ruleTraces;
+        }
+
         if (n.genome.compiledRules) {
-            for (let rule of n.genome.compiledRules) {
+            for (let rIdx = 0; rIdx < n.genome.compiledRules.length; rIdx++) {
+                let rule = n.genome.compiledRules[rIdx];
                 if (rule.check(n)) {
                     rule.execute(n); // Executes action
+                    if (nodeAudit && n === inspectedNode) {
+                        nodeAudit.firedRuleIndex = rIdx;
+                    }
                     if (n.wantsToGrow) {
-                        // Once a growth action is queued for this tick, stop evaluating subsequent rules so they don't overwrite slot/bias
+                        // Once a growth action is queued for this tick, stop evaluating subsequent rules
                         break;
                     }
                 }
@@ -479,7 +594,10 @@ function updateSimulation() {
         if (!n.alive) continue;
 
         // Spawn requirements: rule activated growth flag, and size reaches maturity threshold
-        let isMature = n.size >= n.getSizeCap() * n.genome.sizeMaturityThreshold;
+        let matThreshold = (n.genome && typeof n.genome.sizeMaturityThreshold === 'number')
+            ? n.genome.sizeMaturityThreshold
+            : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.sizeMaturityThreshold) ? WorldGenome.constants.sizeMaturityThreshold : 0.75);
+        let isMature = n.size >= n.getSizeCap() * matThreshold;
         let isBuilding = n.meristemBuildProgress > 0 || n.activeBuildSlot !== undefined;
 
         if ((n.wantsToGrow && isMature) || isBuilding) {
@@ -487,24 +605,23 @@ function updateSimulation() {
             // If just starting, find a slot first
             if (n.meristemBuildProgress === 0.0 && n.activeBuildSlot === undefined) {
                 let totalSlots = n.getMeristemSlots();
+                let defaultOrder = (n.genome && n.genome.slotFiringOrder) ? n.genome.slotFiringOrder : [0, 1, 5, 2, 4, 3];
                 let slotsToCheck = [];
                 if (n.growTargetSlot !== null && n.growTargetSlot !== undefined) {
-                    slotsToCheck = [n.growTargetSlot];
-                } else if (n.genome.slotFiringOrder) {
-                    slotsToCheck = n.genome.slotFiringOrder;
+                    slotsToCheck = [n.growTargetSlot, ...defaultOrder.filter(s => s !== n.growTargetSlot)];
                 } else {
-                    slotsToCheck = [0, 1, 5, 2, 4];
+                    slotsToCheck = defaultOrder;
                 }
 
                 for (let s of slotsToCheck) {
-                    if (s >= 0 && s < totalSlots && s !== n.parentSlotIndex && !n.occupiedSlots[s]) {
+                    if (s >= 0 && s < totalSlots && s !== n.parentSlotIndex && !n.occupiedSlots[s] && (!n.firedSlots || !n.firedSlots[s])) {
                         n.activeBuildSlot = s;
                         break;
                     }
                 }
 
                 if (n.activeBuildSlot === undefined) {
-                    // No slot found, abort
+                    // No open slot found, abort
                     n.wantsToGrow = false;
                     n.growTargetSlot = null;
                     continue; // skip to next node
@@ -512,8 +629,13 @@ function updateSimulation() {
             }
 
             // Calculate base cost and likelihood
-            let buildCost = WorldGenome.getMeristemBuildCost(n.size);
-            let buildSpeed = WorldGenome.meristemBuildRate * n.getMeristemLikelihood();
+            let buildCost = (typeof WorldGenome !== 'undefined' && typeof WorldGenome.getMeristemBuildCost === 'function')
+                ? WorldGenome.getMeristemBuildCost(n.size)
+                : (5.0 + n.size * 0.5);
+            let buildRate = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.meristemBuildRate !== undefined)
+                ? WorldGenome.constants.meristemBuildRate
+                : 0.05;
+            let buildSpeed = buildRate * n.getMeristemLikelihood();
             let tickCost = buildCost * buildSpeed;
 
             // Only progress if resources are available
@@ -532,7 +654,7 @@ function updateSimulation() {
 
             if (n.meristemBuildProgress >= 1.0) {
                 let s = n.activeBuildSlot;
-                if (s !== undefined && !n.occupiedSlots[s]) { // Final safety check
+                if (s !== undefined && !n.occupiedSlots[s] && (!n.firedSlots || !n.firedSlots[s])) { // Final safety check
                     let slotAngle = s * n.getSlotIntervalAngle();
                     let absoluteAngle = n.baseAngle + slotAngle;
                     let spawnDist = n.size + 2.0;
@@ -592,8 +714,14 @@ function updateSimulation() {
                     child.parentSlotIndex = Math.floor(child.getMeristemSlots() / 2);
 
                     n.occupiedSlots[s] = child;
+                    if (!n.firedSlots) n.firedSlots = {};
+                    n.firedSlots[s] = true;
                     n.childNodes.push(child);
                     nodes.push(child);
+
+                    if (n.lastDecision && n.lastDecision.events) {
+                        n.lastDecision.events.push(`🌱 Spawned child node #${child.id} at slot #${s}`);
+                    }
                 }
 
                 // Clear triggers regardless of success or failure to find slot
@@ -619,11 +747,68 @@ function updateSimulation() {
         let n = nodes[i];
         if (!n.alive) continue;
 
+        let deathStress = (n.genome && typeof n.genome.deathStressThreshold === 'number')
+            ? n.genome.deathStressThreshold
+            : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.deathStressThreshold) ? WorldGenome.constants.deathStressThreshold : 1.0);
         if (n.water <= 0 || n.sugar <= 0 ||
-            n.stress > n.genome.deathStressThreshold ||
+            n.stress > deathStress ||
             n.age > n.getMaxAge()) {
             n.alive = false;
         }
+    }
+
+    // === STEP 10: FINALIZE INSPECTED NODE DECISION AUDIT ===
+    if (nodeAudit && inspectedNode) {
+        let matThresh = (inspectedNode.genome && typeof inspectedNode.genome.sizeMaturityThreshold === 'number') ? inspectedNode.genome.sizeMaturityThreshold : 0.75;
+        let isMature = inspectedNode.size >= inspectedNode.getSizeCap() * matThresh;
+        let isBuilding = inspectedNode.meristemBuildProgress > 0 || inspectedNode.activeBuildSlot !== undefined;
+
+        if (nodeAudit.metabolism) {
+            nodeAudit.metabolism.transpirationLoss = inspectedNode.transpirationLoss || 0;
+            nodeAudit.metabolism.waterFlow = inspectedNode.connector_waterFlow || 0;
+            nodeAudit.metabolism.sugarFlow = inspectedNode.connector_sugarFlow || 0;
+        }
+
+        let statusDiag = "Idle (No growth rule triggered)";
+        if (inspectedNode.meristemBuildProgress >= 1.0) {
+            statusDiag = `Spawning Child Bud at Slot #${inspectedNode.activeBuildSlot}!`;
+        } else if (isBuilding) {
+            statusDiag = `Constructing Bud at Slot #${inspectedNode.activeBuildSlot} (${Math.round(inspectedNode.meristemBuildProgress * 100)}%)`;
+        } else if (inspectedNode.wantsToGrow) {
+            if (!isMature) {
+                statusDiag = `⚠️ Budding Blocked: Immature size (${inspectedNode.size.toFixed(1)} / ${(inspectedNode.getSizeCap() * matThresh).toFixed(1)} needed, ${Math.round(inspectedNode.size / (inspectedNode.getSizeCap() * matThresh) * 100)}%)`;
+            } else if (inspectedNode.growTargetSlot !== null && inspectedNode.firedSlots && inspectedNode.firedSlots[inspectedNode.growTargetSlot]) {
+                statusDiag = `⚠️ Slot #${inspectedNode.growTargetSlot} has already fired (Single-firing invariant)`;
+            } else {
+                statusDiag = `Seeking open radial slot to initiate budding...`;
+            }
+        }
+
+        nodeAudit.meristem = {
+            isMature: isMature,
+            maturityFraction: inspectedNode.size / (inspectedNode.getSizeCap() * matThresh),
+            isBuilding: isBuilding,
+            activeSlot: inspectedNode.activeBuildSlot,
+            progress: inspectedNode.meristemBuildProgress,
+            wantsToGrow: inspectedNode.wantsToGrow,
+            totalSlots: inspectedNode.getMeristemSlots(),
+            statusText: statusDiag
+        };
+
+        // Derive high-level intention
+        if (nodeAudit.meristem && nodeAudit.meristem.isBuilding) {
+            nodeAudit.intention = `🟣 Building Bud at Slot #${nodeAudit.meristem.activeSlot} (${Math.round(nodeAudit.meristem.progress * 100)}%)`;
+        } else if (inspectedNode.stress > 0.6) {
+            nodeAudit.intention = `🔴 High Stress (${Math.round(inspectedNode.stress * 100)}%) - Conserving Resources`;
+        } else if (nodeAudit.growth && nodeAudit.growth.grew) {
+            nodeAudit.intention = `🟢 Photosynthesizing & Expanding Tissue (+${nodeAudit.growth.growAmount.toFixed(4)} size)`;
+        } else if (nodeAudit.growth && nodeAudit.growth.statusText.includes("Capped")) {
+            nodeAudit.intention = `🟡 Resource Banking (At Max Size Cap ${nodeAudit.growth.sizeCap.toFixed(1)})`;
+        } else {
+            nodeAudit.intention = `🌿 Physiological Maintenance`;
+        }
+
+        inspectedNode.recordDecision(simTickCount, nodeAudit);
     }
 
     // === STEP 10: DECOMPOSITION AND PURGING ===
@@ -639,6 +824,214 @@ function updateSimulation() {
         nodeRecorder.update();
     }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SPATIAL HASH GRID PARTITIONING ENGINE (O(N) Collision & Proximity Solver)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const SpatialHashGrid = {
+    cellSize: 80,
+    invCellSize: 1 / 80,
+    cols: 48,
+    rows: 30,
+    buckets: [], // Pre-allocated array of bucket arrays
+
+    init(worldW = 3840, worldH = 2400, cellSize = 80) {
+        this.cellSize = cellSize;
+        this.invCellSize = 1 / cellSize;
+        this.cols = Math.ceil(worldW / cellSize);
+        this.rows = Math.ceil(worldH / cellSize);
+        let totalBuckets = this.cols * this.rows;
+        this.buckets = new Array(totalBuckets);
+        for (let i = 0; i < totalBuckets; i++) {
+            this.buckets[i] = [];
+        }
+    },
+
+    clear() {
+        for (let i = 0; i < this.buckets.length; i++) {
+            this.buckets[i].length = 0; // zero-alloc fast clear
+        }
+    },
+
+    build(nodeList) {
+        if (!this.buckets || this.buckets.length === 0) {
+            this.init(
+                typeof WORLD_W !== 'undefined' ? WORLD_W : 3840,
+                typeof WORLD_H !== 'undefined' ? WORLD_H : 2400,
+                this.cellSize
+            );
+        }
+        this.clear();
+        let cols = this.cols;
+        let rows = this.rows;
+        let inv = this.invCellSize;
+
+        for (let i = 0; i < nodeList.length; i++) {
+            let n = nodeList[i];
+            let cx = Math.floor(n.x * inv);
+            let cy = Math.floor(n.y * inv);
+            if (cx < 0) cx = 0; else if (cx >= cols) cx = cols - 1;
+            if (cy < 0) cy = 0; else if (cy >= rows) cy = rows - 1;
+            let idx = cy * cols + cx;
+            this.buckets[idx].push(n);
+        }
+    },
+
+    /**
+     * Resolves all body repulsion collision pairs using forward-neighbor cell checking.
+     * Prevents duplicate collision checks and avoids O(N^2) pairwise comparisons.
+     */
+    resolveCollisions() {
+        let cols = this.cols;
+        let rows = this.rows;
+        let buckets = this.buckets;
+
+        // 4 Forward-neighbor offsets: [dx, dy]
+        // 1. Right (1, 0)
+        // 2. Down-Right (1, 1)
+        // 3. Down (0, 1)
+        // 4. Down-Left (-1, 1)
+        const neighborOffsets = [
+            [1, 0],
+            [1, 1],
+            [0, 1],
+            [-1, 1]
+        ];
+
+        for (let cy = 0; cy < rows; cy++) {
+            let rowOffset = cy * cols;
+            for (let cx = 0; cx < cols; cx++) {
+                let cellIdx = rowOffset + cx;
+                let b1 = buckets[cellIdx];
+                let len1 = b1.length;
+                if (len1 === 0) continue;
+
+                // 1. Internal cell pairs (i vs j where j > i)
+                for (let i = 0; i < len1; i++) {
+                    let n1 = b1[i];
+                    for (let j = i + 1; j < len1; j++) {
+                        this._collideNodes(n1, b1[j]);
+                    }
+                }
+
+                // 2. Forward adjacent cell pairs
+                for (let o = 0; o < 4; o++) {
+                    let ncx = cx + neighborOffsets[o][0];
+                    let ncy = cy + neighborOffsets[o][1];
+
+                    if (ncx >= 0 && ncx < cols && ncy >= 0 && ncy < rows) {
+                        let b2 = buckets[ncy * cols + ncx];
+                        let len2 = b2.length;
+                        if (len2 === 0) continue;
+
+                        for (let i = 0; i < len1; i++) {
+                            let n1 = b1[i];
+                            for (let j = 0; j < len2; j++) {
+                                this._collideNodes(n1, b2[j]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+
+    _collideNodes(n1, n2) {
+        let dx = n2.x - n1.x;
+        let dy = n2.y - n1.y;
+        let distSq = dx * dx + dy * dy;
+        let minDist = n1.size + n2.size;
+
+        if (distSq < minDist * minDist && distSq > 0.0001) {
+            let dist = Math.sqrt(distSq);
+            let overlap = minDist - dist;
+            let nx = dx / dist;
+            let ny = dy / dist;
+
+            let totalMass = n1.size + n2.size;
+            let m1Ratio = n2.size / totalMass;
+            let m2Ratio = n1.size / totalMass;
+
+            if (!n1.isAnchored) {
+                n1.x -= nx * overlap * m1Ratio * 0.5;
+                n1.y -= ny * overlap * m1Ratio * 0.5;
+            }
+            if (!n2.isAnchored) {
+                n2.x += nx * overlap * m2Ratio * 0.5;
+                n2.y += ny * overlap * m2Ratio * 0.5;
+            }
+        }
+    },
+
+    /**
+     * Fast O(1) point-to-node proximity lookup.
+     * @param {number} x - World X coordinate
+     * @param {number} y - World Y coordinate
+     * @param {number} margin - Extra hit distance margin
+     * @returns {Node|null} Closest node within radius, or null
+     */
+    findNodeAt(x, y, margin = 0) {
+        if (!this.buckets || this.buckets.length === 0) return null;
+        let inv = this.invCellSize;
+        let cx = Math.floor(x * inv);
+        let cy = Math.floor(y * inv);
+        let minCx = Math.max(0, cx - 1);
+        let maxCx = Math.min(this.cols - 1, cx + 1);
+        let minCy = Math.max(0, cy - 1);
+        let maxCy = Math.min(this.rows - 1, cy + 1);
+
+        let closest = null;
+        let closestDist = Infinity;
+
+        for (let r = minCy; r <= maxCy; r++) {
+            let rowOffset = r * this.cols;
+            for (let c = minCx; c <= maxCx; c++) {
+                let bucket = this.buckets[rowOffset + c];
+                for (let i = 0; i < bucket.length; i++) {
+                    let n = bucket[i];
+                    let dx = n.x - x;
+                    let dy = n.y - y;
+                    let d = Math.sqrt(dx * dx + dy * dy);
+                    let hitRadius = n.size + margin;
+                    if (d <= hitRadius && d < closestDist) {
+                        closest = n;
+                        closestDist = d;
+                    }
+                }
+            }
+        }
+        return closest;
+    },
+
+    /**
+     * Fast radius search executing callback on matching nodes.
+     */
+    queryRadius(x, y, radius, callback) {
+        if (!this.buckets || this.buckets.length === 0) return;
+        let inv = this.invCellSize;
+        let minCx = Math.max(0, Math.floor((x - radius) * inv));
+        let maxCx = Math.min(this.cols - 1, Math.floor((x + radius) * inv));
+        let minCy = Math.max(0, Math.floor((y - radius) * inv));
+        let maxCy = Math.min(this.rows - 1, Math.floor((y + radius) * inv));
+        let rSq = radius * radius;
+
+        for (let cy = minCy; cy <= maxCy; cy++) {
+            let rowOffset = cy * this.cols;
+            for (let cx = minCx; cx <= maxCx; cx++) {
+                let bucket = this.buckets[rowOffset + cx];
+                for (let i = 0; i < bucket.length; i++) {
+                    let n = bucket[i];
+                    let dx = n.x - x;
+                    let dy = n.y - y;
+                    if (dx * dx + dy * dy <= rSq) {
+                        if (callback(n) === false) return;
+                    }
+                }
+            }
+        }
+    }
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // VERLET INTEGRATION PHYSICS SYSTEM
@@ -660,9 +1053,12 @@ function computePhysics() {
         let vx = n.x - n.px;
         let vy = n.y - n.py;
 
+        let damping = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.damping !== undefined) ? WorldGenome.constants.damping : 0.85;
+        let elasticity = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.boundaryElasticity !== undefined) ? WorldGenome.constants.boundaryElasticity : 0.40;
+
         // Damping/friction reduces oscillation and brings branch structures to rest
-        vx *= 0.85;
-        vy *= 0.85;
+        vx *= damping;
+        vy *= damping;
 
         let ax = 0; // Acceleration X (wind/fields can be added here)
         let ay = 0; // Acceleration Y (removed gravity to keep system floating/stable)
@@ -677,17 +1073,17 @@ function computePhysics() {
         let pad = n.size + 15;
         if (n.x < pad) {
             n.x = pad;
-            n.px = n.x + Math.abs(vx) * 0.4;
+            n.px = n.x + Math.abs(vx) * elasticity;
         } else if (n.x > WORLD_W - pad) {
             n.x = WORLD_W - pad;
-            n.px = n.x - Math.abs(vx) * 0.4;
+            n.px = n.x - Math.abs(vx) * elasticity;
         }
         if (n.y < pad) {
             n.y = pad;
-            n.py = n.y + Math.abs(vy) * 0.4;
+            n.py = n.y + Math.abs(vy) * elasticity;
         } else if (n.y > WORLD_H - pad) {
             n.y = WORLD_H - pad;
-            n.py = n.y - Math.abs(vy) * 0.4;
+            n.py = n.y - Math.abs(vy) * elasticity;
         }
     }
 
@@ -696,39 +1092,10 @@ function computePhysics() {
     const constraintIterations = 3;
     for (let iter = 0; iter < constraintIterations; iter++) {
 
-        // --- CONSTRAINT A: BODY REPULSION ---
-        // Prevents nodes from overlapping physically based on their radii
-        for (let i = 0; i < nodes.length; i++) {
-            let n1 = nodes[i];
-            for (let j = i + 1; j < nodes.length; j++) {
-                let n2 = nodes[j];
-
-                let dx = n2.x - n1.x;
-                let dy = n2.y - n1.y;
-                let distSq = dx * dx + dy * dy;
-                let minDist = n1.size + n2.size;
-
-                if (distSq < minDist * minDist && distSq > 0.0001) {
-                    let dist = Math.sqrt(distSq);
-                    let overlap = minDist - dist;
-                    let nx = dx / dist;
-                    let ny = dy / dist;
-
-                    let totalMass = n1.size + n2.size;
-                    let m1Ratio = n2.size / totalMass;
-                    let m2Ratio = n1.size / totalMass;
-
-                    if (!n1.isAnchored) {
-                        n1.x -= nx * overlap * m1Ratio * 0.5;
-                        n1.y -= ny * overlap * m1Ratio * 0.5;
-                    }
-                    if (!n2.isAnchored) {
-                        n2.x += nx * overlap * m2Ratio * 0.5;
-                        n2.y += ny * overlap * m2Ratio * 0.5;
-                    }
-                }
-            }
-        }
+        // --- CONSTRAINT A: BODY REPULSION (Spatial Hash Grid O(N)) ---
+        // Efficiently prevents nodes from overlapping physically using spatial hash partitioning
+        SpatialHashGrid.build(nodes);
+        SpatialHashGrid.resolveCollisions();
 
         // --- CONSTRAINT B: CONNECTOR DISTANCE SPRINGS ---
         // Keeps parent and child nodes at their natural connector rest length.
@@ -746,7 +1113,8 @@ function computePhysics() {
             let restLength = (n.size + p.size + 2.0) * n.getConnectorLengthMultiplier();
 
             let diff = (dist - restLength) / dist;
-            let stiffness = 0.5 * n.getStructuralRigidity();
+            let baseDistStiff = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.distanceSpringStiffness !== undefined) ? WorldGenome.constants.distanceSpringStiffness : 0.50;
+            let stiffness = baseDistStiff * n.getStructuralRigidity();
 
             let offsetX = dx * diff * stiffness;
             let offsetY = dy * diff * stiffness;
@@ -761,7 +1129,8 @@ function computePhysics() {
             }
 
             // Tension failure check: snaps connector if stretched too far
-            if (Math.abs(dist - restLength) > restLength * 1.5) {
+            let maxTension = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.maxTensionThreshold !== undefined) ? WorldGenome.constants.maxTensionThreshold : 1.50;
+            if (Math.abs(dist - restLength) > restLength * maxTension) {
                 detachNode(n, true);
             }
         }
@@ -797,7 +1166,8 @@ function computePhysics() {
                 while (dAng < -Math.PI) dAng += Math.PI * 2;
 
                 let dist = Math.sqrt(dx * dx + dy * dy);
-                let restoreStiffness = 0.15 * c.getStructuralRigidity(); // Trait-based rigidity
+                let baseAngStiff = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.angularSpringStiffness !== undefined) ? WorldGenome.constants.angularSpringStiffness : 0.15;
+                let restoreStiffness = baseAngStiff * c.getStructuralRigidity(); // Trait-based rigidity
 
                 // Calculate restoration force vectors
                 let fx = -Math.sin(currentAngle) * dAng * dist * restoreStiffness;
@@ -850,6 +1220,8 @@ function spawnTestChain() {
             parent.childNodes.push(n);
             if (slotIdx !== null) {
                 parent.occupiedSlots[slotIdx] = n;
+                if (!parent.firedSlots) parent.firedSlots = {};
+                parent.firedSlots[slotIdx] = true;
             }
         }
         nodes.push(n);

@@ -12,7 +12,7 @@ class Genome {
         this.speciesId = speciesId || "seed1";
 
         // === BIOPHYSICAL CONSTANTS & PHYSIOLOGY ===
-        this.sizeMaturityThreshold = 0.75;
+        this.sizeMaturityThreshold = 0.35;
         this.hydraulicConductivity = 1.0;
         this.sugarConductivity = 0.6;
         this.transpirationRate = 0.003;
@@ -37,6 +37,18 @@ class Genome {
             this.speciesConstants = JSON.parse(JSON.stringify(speciesConstants));
         }
 
+        // === SIGNAL CHANNEL LOOKUP MAP ===
+        this.signalMap = {
+            'photo': 0, 'leaf': 0, 'light': 0, 'light_response': 0,
+            'branch': 1, 'stem': 1, 'wood': 1, 'vascular': 1, 'transport': 1,
+            'motile': 2, 'mobility': 2,
+            'defense': 3, 'armor': 3,
+            'storage': 4, 'bulb': 4,
+            'root': 5, 'ground': 5, 'fluid': 5, 'fluid_absorption': 5,
+            'seed': 6, 'fruit': 6, 'reproduction': 6, 'structure': 6,
+            'sensing': 7, 'sensor': 7, 'hormones': 7
+        };
+
         this.instructionRules = [];
         this.compiledRules = [];
 
@@ -53,6 +65,17 @@ class Genome {
      */
     clone() {
         return new Genome(this.speciesId, this.speciesConstants, this.instructionRules);
+    }
+
+    /**
+     * Resolves a signal channel name or integer to a 0..7 index.
+     */
+    parseSignalChannel(key) {
+        if (typeof key === 'number') return key;
+        let num = parseInt(key);
+        if (!isNaN(num)) return num;
+        let lower = (key || '').toString().toLowerCase();
+        return (this.signalMap && this.signalMap[lower] !== undefined) ? this.signalMap[lower] : 0;
     }
 
     /**
@@ -184,6 +207,119 @@ class Genome {
     }
 
     /**
+     * Formats human-readable summary of actions in a rule.
+     */
+    describeActions(actions) {
+        if (!actions || !Array.isArray(actions) || actions.length === 0) return "No Action";
+        let traitNames = ['Photo', 'Branch', 'Motile', 'Defense', 'Storage', 'Root', 'Seed', 'Sensing'];
+        return actions.map(act => {
+            if (act.type === 'GROW_MERISTEM') {
+                let slotText = act.slot !== undefined ? `Slot #${act.slot}` : 'Best Slot';
+                let domTrait = '';
+                if (Array.isArray(act.bias)) {
+                    let maxIdx = 0, maxV = -1;
+                    act.bias.forEach((v, i) => { if (v > maxV) { maxV = v; maxIdx = i; } });
+                    if (maxV > 0.3) domTrait = ` (${traitNames[maxIdx]} Bias)`;
+                }
+                return `🌱 Grow Bud at ${slotText}${domTrait}`;
+            }
+            if (act.type === 'DETACH') return `⚡ Detach from Parent (Dispersal)`;
+            if (act.type === 'DIE') return `💀 Trigger Cellular Death (Apoptosis)`;
+            if (act.type === 'ADJUST_PROPERTY') return `🔧 Adjust ${act.prop} by ${act.amount > 0 ? '+' : ''}${act.amount}`;
+            return act.type;
+        }).join(', ');
+    }
+
+    /**
+     * Evaluates a rule against a node and returns a detailed audit trace object
+     * with human-readable condition breakdowns, live values, and pass/fail states.
+     * @param {number} ruleIndex
+     * @param {Node} node
+     * @returns {Object} { ruleIndex, passed, conditions: [...], actionDescription }
+     */
+    evaluateRuleWithTrace(ruleIndex, node) {
+        if (!this.instructionRules || !this.instructionRules[ruleIndex] || !node) return null;
+        let rule = this.instructionRules[ruleIndex];
+        let condTraces = [];
+        let allPassed = true;
+
+        for (let cond of (rule.conditions || [])) {
+            let leftLabel = cond.left || 'unknown';
+            let leftVal = 0;
+            if (cond.type === 'VAR') {
+                let v = node[cond.left];
+                leftVal = typeof v === 'number' ? v : (v !== undefined ? Number(v) || 0 : 0);
+            } else if (cond.type === 'ENV') {
+                if (cond.left === 'light' && typeof getLightAt === 'function') {
+                    leftVal = getLightAt(node.x, node.y);
+                }
+            } else if (cond.type === 'SIGNAL') {
+                let ch = this.parseSignalChannel(cond.left);
+                leftVal = (node.receivedSignals && typeof node.receivedSignals[ch] === 'number') ? node.receivedSignals[ch] : 0;
+                leftLabel = `signal[${cond.left}]`;
+            }
+
+            let rightVal = 0;
+            let rightLabel = typeof cond.right === 'number' ? cond.right.toString() : '';
+            if (typeof cond.right === 'number') {
+                rightVal = cond.right;
+            } else if (cond.right && typeof cond.right === 'object') {
+                if (cond.right.type === 'VAR') {
+                    rightVal = node[cond.right.left] || 0;
+                    rightLabel = cond.right.left;
+                } else if (cond.right.type === 'SIGNAL') {
+                    let ch = this.parseSignalChannel(cond.right.left);
+                    rightVal = (node.receivedSignals && typeof node.receivedSignals[ch] === 'number') ? node.receivedSignals[ch] : 0;
+                    rightLabel = `signal[${cond.right.left}]`;
+                } else if (cond.right.type === 'ENV') {
+                    if (cond.right.left === 'light' && typeof getLightAt === 'function') {
+                        rightVal = getLightAt(node.x, node.y);
+                    }
+                    rightLabel = 'light';
+                }
+            }
+
+            let opSymbol = '>';
+            let condPassed = false;
+            if (cond.op === 'GT') {
+                opSymbol = '>';
+                condPassed = leftVal > rightVal;
+            } else if (cond.op === 'LT') {
+                opSymbol = '<';
+                condPassed = leftVal < rightVal;
+            } else if (cond.op === 'EQ') {
+                opSymbol = '==';
+                condPassed = leftVal === rightVal;
+            }
+
+            if (!condPassed) allPassed = false;
+
+            condTraces.push({
+                type: cond.type,
+                leftKey: cond.left,
+                leftLabel: leftLabel,
+                leftVal: leftVal,
+                op: cond.op,
+                opSymbol: opSymbol,
+                rightVal: rightVal,
+                rightLabel: rightLabel,
+                passed: condPassed,
+                text: `${leftLabel} (${typeof leftVal === 'number' ? leftVal.toFixed(2) : leftVal}) ${opSymbol} ${typeof rightVal === 'number' ? rightVal.toFixed(2) : rightVal}`
+            });
+        }
+
+        let actionDesc = this.describeActions(rule.actions);
+
+        return {
+            ruleIndex: ruleIndex,
+            passed: allPassed,
+            conditions: condTraces,
+            actions: rule.actions,
+            actionDescription: actionDesc
+        };
+    }
+
+    /**
      * Recursively compiles a single condition JSON object.
      * Wrapped with defensive fail-safes.
      */
@@ -210,25 +346,6 @@ class Genome {
             };
         }
 
-        // === SIGNAL CHANNEL RESOLVER ===
-        let parseSignalChannel = (key) => {
-            if (typeof key === 'number') return key;
-            let num = parseInt(key);
-            if (!isNaN(num)) return num;
-            let map = {
-                'photo': 0, 'leaf': 0, 'light': 0, 'light_response': 0,
-                'branch': 1, 'stem': 1, 'wood': 1, 'vascular': 1, 'transport': 1,
-                'motile': 2, 'mobility': 2,
-                'defense': 3, 'armor': 3,
-                'storage': 4, 'bulb': 4,
-                'root': 5, 'ground': 5, 'fluid': 5, 'fluid_absorption': 5,
-                'seed': 6, 'fruit': 6, 'reproduction': 6, 'structure': 6,
-                'sensing': 7, 'sensor': 7, 'hormones': 7
-            };
-            let lower = (key || '').toString().toLowerCase();
-            return map[lower] !== undefined ? map[lower] : 0;
-        };
-
         // === VALUE RESOLVER (LEFT SIDE) ===
         let getLeft = (node) => {
             if (!node) return 0;
@@ -241,7 +358,7 @@ class Genome {
                 return 0;
             }
             if (cond.type === "SIGNAL") {
-                let ch = parseSignalChannel(cond.left);
+                let ch = this.parseSignalChannel(cond.left);
                 return (node.receivedSignals && typeof node.receivedSignals[ch] === 'number') ? node.receivedSignals[ch] : 0;
             }
             return 0;
@@ -253,7 +370,7 @@ class Genome {
             if (cond.right && typeof cond.right === 'object') {
                 if (cond.right.type === "VAR" && node) return node[cond.right.left] || 0;
                 if (cond.right.type === "SIGNAL" && node) {
-                    let ch = parseSignalChannel(cond.right.left);
+                    let ch = this.parseSignalChannel(cond.right.left);
                     return (node.receivedSignals && typeof node.receivedSignals[ch] === 'number') ? node.receivedSignals[ch] : 0;
                 }
                 if (cond.right.type === "ENV" && node) {
@@ -304,9 +421,29 @@ class Genome {
         if (act.type === "GROW_MERISTEM") {
             return (n) => {
                 if (!n) return;
+                let targetSlot = (act.slot !== undefined) ? act.slot : null;
+
+                // If a specific slot is targeted and already spent, yield to subsequent ready rules
+                if (targetSlot !== null) {
+                    if (n.occupiedSlots && n.occupiedSlots[targetSlot]) return;
+                    if (n.firedSlots && n.firedSlots[targetSlot]) return;
+                } else {
+                    // If generic growth, verify that at least one slot remains open
+                    let totalSlots = n.getMeristemSlots();
+                    let order = (n.genome && n.genome.slotFiringOrder) ? n.genome.slotFiringOrder : [0, 1, 5, 2, 4, 3];
+                    let hasFreeSlot = false;
+                    for (let s of order) {
+                        if (s >= 0 && s < totalSlots && s !== n.parentSlotIndex && !n.occupiedSlots[s] && (!n.firedSlots || !n.firedSlots[s])) {
+                            hasFreeSlot = true;
+                            break;
+                        }
+                    }
+                    if (!hasFreeSlot) return;
+                }
+
                 n.wantsToGrow = true;
                 n.growBias = act.bias;
-                n.growTargetSlot = (act.slot !== undefined) ? act.slot : null;
+                n.growTargetSlot = targetSlot;
             };
         }
 

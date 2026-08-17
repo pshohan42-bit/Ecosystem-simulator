@@ -788,10 +788,14 @@ function initSeedCreatorWorkspace() {
         });
     }
 
-    // ── Tab 2: Universal Strategy Matrix Interactive Editor ──
+    // ── Tab 2: Universal Strategy Matrix & Biophysical Constants Interactive Editor ──
     let isUnivJsonMode = false;
+    let activeUnivSubtab = 'constants'; // 'constants' or 'matrix'
+    let btnUnivViewConstants = document.getElementById('btn-univ-view-constants');
+    let btnUnivViewMatrix = document.getElementById('btn-univ-view-matrix');
     let btnUnivMode = document.getElementById('btn-univ-mode');
     let btnUnivReset = document.getElementById('btn-univ-reset');
+    let univConstantsContainer = document.getElementById('univ-constants-container');
     let univGridContainer = document.getElementById('univ-grid-container');
     let univJsonContainer = document.getElementById('univ-json-container');
     let txUnivJson = document.getElementById('tx-univ-strategy-json');
@@ -818,6 +822,111 @@ function initSeedCreatorWorkspace() {
         { name: 'See', color: 'rgb(236,72,153)' },
         { name: 'Sen', color: 'rgb(168,85,247)' }
     ];
+
+    function renderUniversalConstantsCards() {
+        if (!univConstantsContainer) return;
+
+        let activeEl = document.activeElement;
+        let activeKey = activeEl ? activeEl.getAttribute('data-const-key') : null;
+
+        // Group definitions by category
+        let categories = {};
+        if (typeof UNIVERSAL_CONSTANT_DEFS !== 'undefined') {
+            for (let def of UNIVERSAL_CONSTANT_DEFS) {
+                if (!categories[def.category]) {
+                    categories[def.category] = { label: def.catLabel, items: [] };
+                }
+                categories[def.category].items.push(def);
+            }
+        }
+
+        let html = '';
+        for (let catKey in categories) {
+            let cat = categories[catKey];
+            html += `
+                <div class="univ-category-card">
+                    <h4 class="univ-category-title">${cat.label}</h4>
+                    <div class="univ-param-grid">
+            `;
+
+            for (let p of cat.items) {
+                let val = (WorldGenome.constants && WorldGenome.constants[p.key] !== undefined)
+                    ? WorldGenome.constants[p.key]
+                    : p.default;
+
+                html += `
+                    <div class="univ-param-row">
+                        <div class="univ-param-header">
+                            <span class="univ-param-label">${p.label}</span>
+                            <span class="univ-param-unit">${p.unit}</span>
+                        </div>
+                        <div class="univ-param-desc">${p.desc}</div>
+                        <div class="univ-param-controls">
+                            <input type="range" 
+                                class="univ-param-slider" 
+                                data-const-key="${p.key}" 
+                                min="${p.min}" 
+                                max="${p.max}" 
+                                step="${p.step}" 
+                                value="${val}">
+                            <input type="number" 
+                                class="univ-param-input" 
+                                data-const-key="${p.key}" 
+                                min="${p.min}" 
+                                max="${p.max}" 
+                                step="${p.step}" 
+                                value="${val}">
+                        </div>
+                    </div>
+                `;
+            }
+
+            html += `</div></div>`;
+        }
+
+        univConstantsContainer.innerHTML = html;
+
+        // Two-way synchronization between slider and numeric input
+        let sliders = univConstantsContainer.querySelectorAll('.univ-param-slider');
+        let inputs = univConstantsContainer.querySelectorAll('.univ-param-input');
+
+        sliders.forEach(slider => {
+            let key = slider.getAttribute('data-const-key');
+            let companionInput = univConstantsContainer.querySelector(`.univ-param-input[data-const-key="${key}"]`);
+
+            slider.addEventListener('input', () => {
+                let val = parseFloat(slider.value);
+                if (companionInput) companionInput.value = val;
+                if (WorldGenome.constants) {
+                    WorldGenome.constants[key] = val;
+                    WorldGenome.saveConstants();
+                    syncUniversalJson();
+                }
+            });
+        });
+
+        inputs.forEach(input => {
+            let key = input.getAttribute('data-const-key');
+            let companionSlider = univConstantsContainer.querySelector(`.univ-param-slider[data-const-key="${key}"]`);
+
+            input.addEventListener('input', () => {
+                let val = parseFloat(input.value);
+                if (isNaN(val)) return;
+                if (companionSlider) companionSlider.value = val;
+                if (WorldGenome.constants) {
+                    WorldGenome.constants[key] = val;
+                    WorldGenome.saveConstants();
+                    syncUniversalJson();
+                }
+            });
+        });
+
+        // Restore focus if re-rendered during typing
+        if (activeKey) {
+            let newActive = univConstantsContainer.querySelector(`.univ-param-input[data-const-key="${activeKey}"]`);
+            if (newActive) newActive.focus();
+        }
+    }
 
     function renderUniversalMatrixGrid() {
         if (!univGridContainer) return;
@@ -889,7 +998,11 @@ function initSeedCreatorWorkspace() {
     function syncUniversalJson() {
         if (!txUnivJson) return;
         if (document.activeElement !== txUnivJson) {
-            txUnivJson.value = JSON.stringify(WorldGenome.traitWeights, null, 2);
+            let payload = {
+                traitWeights: WorldGenome.traitWeights,
+                constants: WorldGenome.constants
+            };
+            txUnivJson.value = JSON.stringify(payload, null, 2);
             if (univJsonStatus) {
                 univJsonStatus.textContent = '✓ Saved to LocalStorage & Simulation';
                 univJsonStatus.style.color = '#10b981';
@@ -897,29 +1010,61 @@ function initSeedCreatorWorkspace() {
         }
     }
 
+    function setUnivSubtab(tabName) {
+        activeUnivSubtab = tabName;
+        isUnivJsonMode = false;
+        if (btnUnivMode) {
+            btnUnivMode.classList.remove('active');
+            btnUnivMode.textContent = 'JSON';
+        }
+
+        if (btnUnivViewConstants) btnUnivViewConstants.classList.toggle('active', tabName === 'constants');
+        if (btnUnivViewMatrix) btnUnivViewMatrix.classList.toggle('active', tabName === 'matrix');
+
+        if (univJsonContainer) univJsonContainer.classList.add('hidden');
+
+        if (tabName === 'constants') {
+            if (univConstantsContainer) univConstantsContainer.classList.remove('hidden');
+            if (univGridContainer) univGridContainer.classList.add('hidden');
+            renderUniversalConstantsCards();
+        } else {
+            if (univConstantsContainer) univConstantsContainer.classList.add('hidden');
+            if (univGridContainer) univGridContainer.classList.remove('hidden');
+            renderUniversalMatrixGrid();
+        }
+    }
+
+    if (btnUnivViewConstants) {
+        btnUnivViewConstants.addEventListener('click', () => setUnivSubtab('constants'));
+    }
+
+    if (btnUnivViewMatrix) {
+        btnUnivViewMatrix.addEventListener('click', () => setUnivSubtab('matrix'));
+    }
+
     if (btnUnivMode) {
         btnUnivMode.addEventListener('click', () => {
             isUnivJsonMode = !isUnivJsonMode;
             if (isUnivJsonMode) {
-                btnUnivMode.textContent = 'Grid Mode';
+                btnUnivMode.textContent = 'GUI Mode';
                 btnUnivMode.classList.add('active');
+                if (btnUnivViewConstants) btnUnivViewConstants.classList.remove('active');
+                if (btnUnivViewMatrix) btnUnivViewMatrix.classList.remove('active');
+                if (univConstantsContainer) univConstantsContainer.classList.add('hidden');
                 if (univGridContainer) univGridContainer.classList.add('hidden');
                 if (univJsonContainer) univJsonContainer.classList.remove('hidden');
                 syncUniversalJson();
             } else {
-                btnUnivMode.textContent = 'JSON Mode';
-                btnUnivMode.classList.remove('active');
-                if (univGridContainer) univGridContainer.classList.remove('hidden');
-                if (univJsonContainer) univJsonContainer.classList.add('hidden');
-                renderUniversalMatrixGrid();
+                setUnivSubtab(activeUnivSubtab);
             }
         });
     }
 
     if (btnUnivReset) {
         btnUnivReset.addEventListener('click', () => {
-            if (confirm("Reset Universal Physical Strategy Matrix to default balanced constants?")) {
-                WorldGenome.resetTraitWeights();
+            if (confirm("Reset all Universal Biophysical Constants & Strategy Matrix to default balanced laws?")) {
+                WorldGenome.resetAll();
+                renderUniversalConstantsCards();
                 renderUniversalMatrixGrid();
                 syncUniversalJson();
                 btnUnivReset.textContent = 'Reset ✓';
@@ -933,11 +1078,23 @@ function initSeedCreatorWorkspace() {
             try {
                 let parsed = JSON.parse(txUnivJson.value);
                 if (typeof parsed !== 'object' || parsed === null) throw new Error("Must be a JSON object.");
-                WorldGenome.traitWeights = parsed;
-                WorldGenome.saveTraitWeights();
+                
+                if (parsed.traitWeights && typeof parsed.traitWeights === 'object') {
+                    WorldGenome.traitWeights = parsed.traitWeights;
+                } else if (!parsed.constants) {
+                    // Backward compatible: direct traitWeights object
+                    WorldGenome.traitWeights = parsed;
+                }
+                
+                if (parsed.constants && typeof parsed.constants === 'object') {
+                    Object.assign(WorldGenome.constants, parsed.constants);
+                }
+
+                WorldGenome.saveAll();
+                renderUniversalConstantsCards();
                 renderUniversalMatrixGrid();
                 if (univJsonStatus) {
-                    univJsonStatus.textContent = '✓ Valid Strategy Matrix JSON (Applied)';
+                    univJsonStatus.textContent = '✓ Valid Universal World Laws JSON (Applied)';
                     univJsonStatus.style.color = '#10b981';
                 }
             } catch (err) {
@@ -948,6 +1105,10 @@ function initSeedCreatorWorkspace() {
             }
         });
     }
+
+    // Initial render for Tab 2
+    renderUniversalConstantsCards();
+    renderUniversalMatrixGrid();
 
     // Populate Tab 3: Trait Sliders dynamically
     let traitContainer = document.getElementById('sc-trait-sliders-container');

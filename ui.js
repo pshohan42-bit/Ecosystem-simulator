@@ -5,6 +5,7 @@
 let simSpeedMultiplier = 1;
 let isInspectorPinned = false;
 let lastSelectedNode = null;
+let activeInspectorTab = 'metrics';
 
 function makeElementDraggable(el, headerEl) {
     let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
@@ -472,6 +473,25 @@ function initSidebar() {
         });
     }
 
+    // ── Inspector Sub-Tab Navigation (Metrics vs Decision Debugger) ──
+    activeInspectorTab = 'metrics';
+    let btnInspMetrics = document.getElementById('btn-insp-tab-metrics');
+    let btnInspDebugger = document.getElementById('btn-insp-tab-debugger');
+    if (btnInspMetrics && btnInspDebugger) {
+        btnInspMetrics.addEventListener('click', () => {
+            activeInspectorTab = 'metrics';
+            btnInspMetrics.classList.add('active');
+            btnInspDebugger.classList.remove('active');
+            updateInspector();
+        });
+        btnInspDebugger.addEventListener('click', () => {
+            activeInspectorTab = 'debugger';
+            btnInspDebugger.classList.add('active');
+            btnInspMetrics.classList.remove('active');
+            updateInspector();
+        });
+    }
+
     let speedBtns = document.querySelectorAll('.speed-btn');
     speedBtns.forEach(btn => {
         btn.addEventListener('click', () => {
@@ -690,35 +710,7 @@ function syncSpeedControls() {
     });
 }
 
-function updateInspector() {
-    let windowEl = document.getElementById('node-floating-window');
-    let contentEl = document.getElementById('node-floating-content');
-    if (!windowEl || !contentEl) return;
-
-    let n = selectedNode;
-
-    // If not selected but pinned, show pinned target
-    if (!n && isInspectorPinned && lastSelectedNode) {
-        n = lastSelectedNode;
-    }
-
-    if (n) {
-        lastSelectedNode = n;
-    }
-
-    // Hide if nothing to show
-    if (!n) {
-        windowEl.classList.add('hidden');
-        return;
-    }
-
-    windowEl.classList.remove('hidden');
-
-    let titleEl = document.getElementById('floating-title');
-    if (titleEl) {
-        titleEl.textContent = `Node #${n.id}`;
-    }
-
+function renderMetricsView(n) {
     let maxTrait = 0;
     let domIdx = 0;
     let traitNames = ['Photo', 'Branch', 'Motile', 'Defense', 'Storage', 'Root', 'Seed', 'Sensing'];
@@ -946,7 +938,190 @@ function updateInspector() {
     }
     html += `</div></div>`;
 
-    contentEl.innerHTML = html;
+    return html;
+}
+
+function renderDecisionDebugger(n) {
+    let dec = n.lastDecision;
+    let html = '';
+
+    if (!dec) {
+        return `
+            <div style="text-align:center; padding:24px 10px; color:var(--text-muted); font-size:0.72rem; line-height:1.5;">
+                <div style="font-size:1.6rem; margin-bottom:8px;">🧠</div>
+                <strong style="color:var(--text-main);">Recording Decisions for Node #${n.id}...</strong><br>
+                <span>Live telemetry will update automatically on the next simulation tick.</span>
+            </div>
+        `;
+    }
+
+    // ── 1. Real-Time Intention & State Card ──
+    html += `
+        <div class="debug-intention-card">
+            <div class="debug-intention-badge">
+                <span>${dec.intention || '🌿 Active State'}</span>
+            </div>
+            <div class="debug-intention-sub">
+                Tick #${dec.tick} · Turgor: ${(dec.metabolism && dec.metabolism.turgor ? dec.metabolism.turgor * 100 : 0).toFixed(0)}% · Stress: ${(dec.metabolism && dec.metabolism.stress ? dec.metabolism.stress * 100 : 0).toFixed(0)}%
+            </div>
+        </div>
+    `;
+
+    // ── 2. Live Rule Reasoner (Condition-by-Condition Checklist) ──
+    html += `
+        <div style="margin-top: 4px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+                <h4 style="font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted); margin:0;">🔬 Genetic Rules Reasoner</h4>
+                <span style="font-size:0.62rem; color:var(--text-muted);">${dec.rules ? dec.rules.length : 0} Rules</span>
+            </div>
+    `;
+
+    if (dec.rules && dec.rules.length > 0) {
+        dec.rules.forEach((r, idx) => {
+            let isFired = (dec.firedRuleIndex === idx);
+            html += `
+                <div class="debug-rule-card ${isFired ? 'fired' : ''}">
+                    <div class="debug-rule-header">
+                        <span class="debug-rule-title">Rule #${idx + 1}</span>
+                        <span class="debug-rule-status-badge ${r.passed ? (isFired ? 'fired' : 'ready') : 'blocked'}">
+                            ${r.passed ? (isFired ? '⚡ Executed' : '✓ Ready') : '⏸️ Inactive'}
+                        </span>
+                    </div>
+                    <div class="debug-cond-list">
+            `;
+
+            (r.conditions || []).forEach(c => {
+                let statusIcon = c.passed ? '✅ TRUE' : '❌ FALSE';
+                let statusClass = c.passed ? 'debug-cond-passed' : 'debug-cond-failed';
+                html += `
+                    <div class="debug-cond-row">
+                        <span style="color:var(--text-main); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px;" title="${c.text}">${c.text}</span>
+                        <span class="${statusClass}">${statusIcon}</span>
+                    </div>
+                `;
+            });
+
+            html += `
+                    </div>
+                    <div class="debug-rule-action">
+                        ↳ Action: ${r.actionDescription}
+                    </div>
+                </div>
+            `;
+        });
+    } else {
+        html += `<div style="font-size:0.68rem; color:var(--text-muted); font-style:italic;">No instruction rules compiled in genome.</div>`;
+    }
+    html += `</div>`;
+
+    // ── 3. Real-Time Resource Flows & Cash Flow Balance ──
+    if (dec.metabolism) {
+        let meta = dec.metabolism;
+        html += `
+            <div style="margin-top: 6px;">
+                <h4 style="font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">⚖️ Resource Balance / Tick</h4>
+                <div class="inspector-metrics" style="grid-template-columns: 1fr 1fr;">
+                    <div class="metric-card">
+                        <span class="metric-label">🍃 Photosynthesis</span>
+                        <span class="metric-value" style="color: #34d399">+${nf(meta.photoProduced || 0, 1, 3)}</span>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-label">💧 Root Intake</span>
+                        <span class="metric-value" style="color: #60a5fa">+${nf(meta.waterGathered || 0, 1, 3)}</span>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-label">🔥 Respiration</span>
+                        <span class="metric-value" style="color: #f87171">-${nf(meta.respCost || 0, 1, 3)}</span>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-label">💨 Transpiration</span>
+                        <span class="metric-value" style="color: #93c5fd">-${nf(meta.transpirationLoss || 0, 1, 3)}</span>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // ── 4. Growth & Reproduction Diagnostics ──
+    html += `
+        <div style="margin-top: 6px;">
+            <h4 style="font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">🌱 Growth & Meristem Status</h4>
+            <div class="inspector-metrics">
+                <div class="metric-card" style="grid-column: span 2;">
+                    <span class="metric-label">Tissue Growth</span>
+                    <span class="metric-value" style="font-size:0.68rem; color:var(--text-main);">${dec.growth ? dec.growth.statusText : 'Idle'}</span>
+                </div>
+                <div class="metric-card" style="grid-column: span 2;">
+                    <span class="metric-label">Meristem Budding</span>
+                    <span class="metric-value" style="font-size:0.68rem; color:${dec.meristem && dec.meristem.isBuilding ? 'var(--accent)' : 'var(--text-muted)'}">${dec.meristem ? dec.meristem.statusText : 'Idle'}</span>
+                </div>
+            </div>
+        </div>
+    `;
+
+    // ── 5. Chronological Decision & Event Log ──
+    html += `
+        <div style="margin-top: 6px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+                <h4 style="font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted); margin:0;">📜 Decision History</h4>
+                <span style="font-size:0.62rem; color:var(--text-muted);">${n.decisionLog ? n.decisionLog.length : 0} samples</span>
+            </div>
+            <div style="display:flex; flex-direction:column-reverse; gap:4px; max-height:140px; overflow-y:auto; padding-right:2px;">
+    `;
+
+    if (n.decisionLog && n.decisionLog.length > 0) {
+        n.decisionLog.slice(-20).forEach(entry => {
+            let eventText = (entry.events && entry.events.length > 0) ? ` · ${entry.events.join(', ')}` : '';
+            html += `
+                <div class="debug-timeline-item">
+                    <span style="color:var(--accent); font-weight:600;">#${entry.tick}</span>
+                    <span style="color:var(--text-main);">${entry.intention || 'Physiological tick'}${eventText}</span>
+                </div>
+            `;
+        });
+    } else {
+        html += `<div style="font-size:0.65rem; color:var(--text-muted); font-style:italic;">No recorded events yet</div>`;
+    }
+
+    html += `</div></div>`;
+
+    return html;
+}
+
+function updateInspector() {
+    let windowEl = document.getElementById('node-floating-window');
+    let contentEl = document.getElementById('node-floating-content');
+    if (!windowEl || !contentEl) return;
+
+    let n = selectedNode;
+
+    // If not selected but pinned, show pinned target
+    if (!n && isInspectorPinned && lastSelectedNode) {
+        n = lastSelectedNode;
+    }
+
+    if (n) {
+        lastSelectedNode = n;
+    }
+
+    // Hide if nothing to show
+    if (!n) {
+        windowEl.classList.add('hidden');
+        return;
+    }
+
+    windowEl.classList.remove('hidden');
+
+    let titleEl = document.getElementById('floating-title');
+    if (titleEl) {
+        titleEl.textContent = `Node #${n.id}`;
+    }
+
+    if (activeInspectorTab === 'debugger') {
+        contentEl.innerHTML = renderDecisionDebugger(n);
+    } else {
+        contentEl.innerHTML = renderMetricsView(n);
+    }
 }
 
 function updateHUD() {

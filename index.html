@@ -121,6 +121,13 @@
                         <button class="floating-btn close" id="btn-floating-close" title="Close Window">✕</button>
                     </div>
                 </div>
+
+                <!-- Inspector Mode Switcher: Metrics vs Decision Debugger -->
+                <div class="inspector-tabs" style="display:flex; background:rgba(0,0,0,0.3); border-bottom:1px solid var(--border-glass); padding:3px 6px; gap:4px;">
+                    <button class="inspector-tab-btn active" id="btn-insp-tab-metrics" style="flex:1; background:transparent; border:none; padding:5px; color:var(--text-main); font-size:0.68rem; font-weight:600; cursor:pointer; border-radius:4px;">📊 Metrics</button>
+                    <button class="inspector-tab-btn" id="btn-insp-tab-debugger" style="flex:1; background:transparent; border:none; padding:5px; color:var(--text-muted); font-size:0.68rem; font-weight:600; cursor:pointer; border-radius:4px;">🧠 Decision Debugger</button>
+                </div>
+
                 <div class="floating-window-content" id="node-floating-content">
                     <div class="empty-state">No node selected</div>
                 </div>
@@ -203,35 +210,44 @@
                     <!-- TAB 2: Universal Physical Constants & Strategy Matrix -->
                     <div class="seed-tab-content hidden" id="tab-universal-constants">
                         <div
-                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px; flex-wrap:wrap; gap:8px;">
                             <div>
                                 <h4
                                     style="font-size: 0.8rem; font-weight:700; text-transform: uppercase; color: var(--accent); margin:0;">
-                                    Universal Physical Constants</h4>
+                                    Universal Physical Laws & Strategy Matrix</h4>
                                 <span
                                     style="font-size: 0.65rem; color: var(--text-muted); display:block; margin-top:2px;">Global
-                                    biophysical scaling matrix. Edits immediately re-balance world physics for all
-                                    organisms.</span>
+                                    biophysical laws and scaling matrix. Edits immediately re-balance world physics for all organisms.</span>
                             </div>
                             <div style="display:flex; gap:6px; align-items:center;">
+                                <button class="toggle-btn active" id="btn-univ-view-constants" style="font-size:0.65rem;"
+                                    title="Show Universal Biophysical Laws">⚡ World Laws</button>
+                                <button class="toggle-btn" id="btn-univ-view-matrix" style="font-size:0.65rem;"
+                                    title="Show 8x8 Trait Strategy Matrix">🧬 Strategy Matrix</button>
                                 <button class="toggle-btn" id="btn-univ-mode" style="font-size:0.65rem;"
-                                    title="Toggle JSON/Grid Mode">JSON Mode</button>
+                                    title="Toggle JSON Mode">JSON</button>
                                 <button class="toggle-btn" id="btn-univ-reset" style="font-size:0.65rem;"
                                     title="Reset universal physical constants to default">↺ Reset</button>
                             </div>
                         </div>
 
-                        <!-- Editable Strategy Matrix Grid Container -->
-                        <div id="univ-grid-container"
+                        <!-- 1. Universal Biophysical Laws Categorized Grid Container -->
+                        <div id="univ-constants-container"
+                            style="display:flex; flex-direction:column; gap:10px; margin-bottom: 10px;">
+                            <!-- Rendered dynamically by seed_creator.js -->
+                        </div>
+
+                        <!-- 2. Editable Strategy Matrix Grid Container (Initially hidden behind subtab) -->
+                        <div id="univ-grid-container" class="hidden"
                             style="background: rgba(0,0,0,0.35); border: 1px solid var(--border-glass); border-radius: 8px; padding: 10px; margin-bottom: 10px; overflow-x:auto;">
                             <!-- Rendered dynamically by seed_creator.js -->
                         </div>
 
-                        <!-- Raw JSON editor textarea (initially hidden) -->
+                        <!-- 3. Raw JSON editor textarea (initially hidden) -->
                         <div id="univ-json-container" class="hidden"
                             style="display:flex; flex-direction:column; gap:6px; margin-bottom:10px;">
                             <textarea id="tx-univ-strategy-json" spellcheck="false"
-                                style="width:100%; height:230px; background:rgba(0,0,0,0.4); border:1px solid var(--border-glass); border-radius:6px; padding:10px; color:#10b981; font-family:var(--font-mono); font-size:0.7rem; resize:none;"></textarea>
+                                style="width:100%; height:280px; background:rgba(0,0,0,0.4); border:1px solid var(--border-glass); border-radius:6px; padding:10px; color:#10b981; font-family:var(--font-mono); font-size:0.7rem; resize:none;"></textarea>
                             <div id="univ-json-status" style="font-size:0.68rem; color:#10b981; min-height:16px;"></div>
                         </div>
 
@@ -240,21 +256,15 @@
                             style="display:flex; flex-direction:column; gap:6px; font-size:0.68rem; color:var(--text-muted); line-height:1.4;">
                             <div
                                 style="background:rgba(255,255,255,0.02); border:1px solid var(--border-glass); border-radius:6px; padding:8px;">
-                                <strong style="color:var(--text-main);">• Conservation of Mass:</strong> Building nodes
-                                costs sugar and water proportional to Size². Building connectors costs Length ×
-                                Thickness.
+                                <strong style="color:var(--text-main);">• Conservation of Mass & Energy:</strong> Photosynthesis and soil absorption drive fluid potential gradients, powering growth and transpiration.
                             </div>
                             <div
                                 style="background:rgba(255,255,255,0.02); border:1px solid var(--border-glass); border-radius:6px; padding:8px;">
-                                <strong style="color:var(--text-main);">• Tension Snap Limit:</strong> Connectors under
-                                high mechanical load snap and sever at 150% resting length unless reinforced with
-                                Structural wood.
+                                <strong style="color:var(--text-main);">• Mechanical Limits:</strong> Connectors under high mechanical load snap and sever beyond the tension limit unless reinforced with wood.
                             </div>
                             <div
                                 style="background:rgba(255,255,255,0.02); border:1px solid var(--border-glass); border-radius:6px; padding:8px;">
-                                <strong style="color:var(--text-main);">• Trait Budget Invariant:</strong> Every node
-                                must divide its 1.0 budget across the 8 traits. Specializing in photosynthesis leaves
-                                less for roots or armor.
+                                <strong style="color:var(--text-main);">• Zero-Sum Trait Budget:</strong> Every node must divide its 1.0 budget across 8 traits. Specializing in leaves leaves less for roots or structural stems.
                             </div>
                         </div>
                     </div>

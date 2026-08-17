@@ -191,12 +191,16 @@ function mousePressed(event) {
     
     // Translate screen mouse coordinates to absolute world coordinates
     let w = screenToWorld(mouseX, mouseY);
-    let clickedNode = null;
-    if (typeof nodes !== 'undefined') {
+    let hitMargin = 5 / camZoom;
+    let clickedNode = (typeof SpatialHashGrid !== 'undefined' && SpatialHashGrid.findNodeAt)
+        ? SpatialHashGrid.findNodeAt(w.x, w.y, hitMargin)
+        : null;
+    
+    if (!clickedNode && typeof nodes !== 'undefined') {
         for (let i = nodes.length - 1; i >= 0; i--) {
             let n = nodes[i];
             let d = dist(w.x, w.y, n.x, n.y);
-            if (d <= n.size + (5 / camZoom)) {
+            if (d <= n.size + hitMargin) {
                 clickedNode = n;
                 break;
             }
