@@ -13,8 +13,14 @@
         rel="stylesheet">
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=4">
     <style>
+        #error-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(200, 0, 0, 0.9); color: white; z-index: 999999;
+            padding: 20px; font-family: monospace; white-space: pre-wrap;
+            display: none;
+        }
         .performance-hud {
             position: absolute;
             top: 10px;
@@ -71,9 +77,21 @@
         }
     </style>
 </head>
-
 <body>
-
+    <div id="error-overlay"></div>
+    <script>
+        window.onerror = function(msg, url, lineNo, columnNo, error) {
+            var overlay = document.getElementById('error-overlay');
+            overlay.style.display = 'block';
+            overlay.innerHTML += 'Error: ' + msg + '\nURL: ' + url + '\nLine: ' + lineNo + ':' + columnNo + '\n\n' + (error && error.stack ? error.stack : '') + '\n\n';
+            return false;
+        };
+        window.addEventListener('unhandledrejection', function(event) {
+            var overlay = document.getElementById('error-overlay');
+            overlay.style.display = 'block';
+            overlay.innerHTML += 'Unhandled Promise Rejection: ' + event.reason + '\n\n';
+        });
+    </script>
     <div class="app-container">
         <div class="canvas-container" id="canvas-container">
             <!-- Top Unified Control Bar -->
@@ -353,6 +371,24 @@
                                     style="font-size:0.6rem; color:var(--text-muted); display:block; margin-top:3px;">Radial
                                     priority list (0=12 o'clock, 3=6 o'clock parent connector).</span>
                             </div>
+                            <div class="slider-group" style="margin-top: 8px;">
+                                <label><span>Signal Emission Rates</span></label>
+                                <input type="text" id="txt-gp-sigEmission" value="1, 1, 1, 1, 1, 1, 1, 1"
+                                    style="background:rgba(0,0,0,0.3); border:1px solid var(--border-glass); padding:5px 8px; color:var(--text-main); font-family:var(--font-mono); font-size:0.75rem; border-radius:4px; width:100%; margin-top:4px;">
+                                <span style="font-size:0.6rem; color:var(--text-muted); display:block; margin-top:3px;">Base strength of emitted signals per tissue [Photo, Branch, Motile, Defense, Storage, Root, Seed, Sensing].</span>
+                            </div>
+                            <div class="slider-group" style="margin-top: 8px;">
+                                <label><span>Signal Decay Rates</span></label>
+                                <input type="text" id="txt-gp-sigDecay" value="0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015"
+                                    style="background:rgba(0,0,0,0.3); border:1px solid var(--border-glass); padding:5px 8px; color:var(--text-main); font-family:var(--font-mono); font-size:0.75rem; border-radius:4px; width:100%; margin-top:4px;">
+                                <span style="font-size:0.6rem; color:var(--text-muted); display:block; margin-top:3px;">How fast the signal dissipates through the network.</span>
+                            </div>
+                            <div class="slider-group" style="margin-top: 8px;">
+                                <label><span>Signal Range Limits</span></label>
+                                <input type="text" id="txt-gp-sigRange" value="250, 250, 250, 250, 250, 250, 250, 250"
+                                    style="background:rgba(0,0,0,0.3); border:1px solid var(--border-glass); padding:5px 8px; color:var(--text-main); font-family:var(--font-mono); font-size:0.75rem; border-radius:4px; width:100%; margin-top:4px;">
+                                <span style="font-size:0.6rem; color:var(--text-muted); display:block; margin-top:3px;">Maximum hop distance for signals.</span>
+                            </div>
                         </div>
 
                         <!-- Section C: Developmental Rule Engine -->
@@ -361,14 +397,12 @@
                                 style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
                                 <h4
                                     style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); margin:0;">
-                                    3. Developmental Rules Engine</h4>
-                                <button class="toggle-btn" id="btn-sc-add-rule" style="font-size:0.65rem;">+ Add
-                                    Rule</button>
+                                    3. Genome Pipelines (16 Fixed Slots)</h4>
                             </div>
 
                             <!-- Visual Rule Cards List -->
                             <div id="sc-rules-visual-list"
-                                style="display:flex; flex-direction:column; gap:10px; overflow-y:auto; max-height: 320px;">
+                                style="display:flex; flex-direction:column; gap:10px; overflow-y:auto; max-height: 380px;">
                                 <!-- Populated dynamically -->
                             </div>
                         </div>
@@ -914,18 +948,18 @@
         </div>
     </div>
 
-    <script src="world_genome.js"></script>
-    <script src="environment.js"></script>
-    <script src="node.js"></script>
-    <script src="genome.js"></script>
-    <script src="signals.js"></script>
-    <script src="simulation.js"></script>
-    <script src="renderer.js"></script>
-    <script src="mutation.js"></script>
-    <script src="species_tree.js"></script>
-    <script src="ui.js"></script>
-    <script src="seed_creator.js"></script>
-    <script src="app.js"></script>
+    <script src="world_genome.js?v=4"></script>
+    <script src="environment.js?v=4"></script>
+    <script src="node.js?v=4"></script>
+    <script src="genome.js?v=4"></script>
+    <script src="signals.js?v=4"></script>
+    <script src="simulation.js?v=4"></script>
+    <script src="renderer.js?v=4"></script>
+    <script src="mutation.js?v=4"></script>
+    <script src="species_tree.js?v=4"></script>
+    <script src="ui.js?v=4"></script>
+    <script src="seed_creator.js?v=4"></script>
+    <script src="app.js?v=4"></script>
 </body>
 
 </html>

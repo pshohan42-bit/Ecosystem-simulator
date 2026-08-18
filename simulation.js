@@ -18,7 +18,10 @@ let seedNode = null;          // Reference to the root/origin node of the plant 
  */
 function createSeedNodeFromDef(seedDef, sx, sy) {
     if (!seedDef) return null;
-    let genome = new Genome(seedDef.id || "custom", seedDef.genomeParams || {}, seedDef.instructionRules || null);
+    
+    // Use the compiled genome configuration
+    let genome = (typeof createGenomeFromConfig === 'function') ? createGenomeFromConfig(seedDef) : new Genome("fallback");
+    
     let traits = (seedDef.traits && seedDef.traits.length === 8) ? [...seedDef.traits] : [0.10, 0.0, 0.0, 0.0, 0.35, 0.05, 0.50, 0.0];
     let seedSize = seedDef.size || 6.0;
     let waterFrac = seedDef.waterFrac !== undefined ? seedDef.waterFrac : 1.0;
@@ -212,6 +215,11 @@ function computeWaterFlow() {
             : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.hydraulicConductivity) ? WorldGenome.constants.hydraulicConductivity : 1.0);
         let flowAmount = gradient * connector.thickness * conductivity;
 
+        // Seeds act as a one-way parasitic sink from their mother. They will not export resources back to save a dying parent.
+        if (flowAmount > 0 && n.traits[6] > 0.4) {
+            flowAmount = 0;
+        }
+
         // Safety Clamping: prevent transferring more resources than the source has, 
         // or exceeding the target's storage capacity.
         if (flowAmount > 0) {
@@ -265,6 +273,11 @@ function computeSugarFlow() {
             ? n.genome.sugarConductivity
             : ((typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.sugarConductivity) ? WorldGenome.constants.sugarConductivity : 0.6);
         let flowAmount = gradient * connector.thickness * conductivity;
+
+        // Seeds act as a one-way parasitic sink from their mother. They will not export resources back to save a dying parent.
+        if (flowAmount > 0 && n.traits[6] > 0.4) {
+            flowAmount = 0;
+        }
 
         // Resource Clamping
         if (flowAmount > 0) {
@@ -467,6 +480,104 @@ function processDecomposition() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// GENETICS ENGINE (Bitflag / SoA)
+// ─────────────────────────────────────────────────────────────────────────────
+
+function evaluateNodeGenetics(n, genome, nodeAudit) {
+    if (!genome || typeof genome.activeFlags === 'undefined') return;
+    
+    // Check all 16 pipelines
+    for (let pIdx = 0; pIdx < 16; pIdx++) {
+        // Check if pipeline is ACTIVE
+        if ((genome.activeFlags & (1 << pIdx)) === 0) continue;
+        
+        // --- EPIGENETIC FILTER ---
+        let requiredTrait = genome.epiTrait[pIdx]; 
+        let requiredThresh = genome.epiThreshold[pIdx];
+        if (n.traits[requiredTrait] < requiredThresh) continue; 
+
+        // Helper to read sensors (normalized 0.0 to 1.0)
+        let readSensor = (sensorType) => {
+            switch(sensorType) {
+                case SENSOR_SIG_PHOTO:   return Math.min(1.0, n.receivedSignals[0] || 0);
+                case SENSOR_SIG_BRANCH:  return Math.min(1.0, n.receivedSignals[1] || 0);
+                case SENSOR_SIG_DEFENSE: return Math.min(1.0, n.receivedSignals[2] || 0);
+                case SENSOR_SIG_STORAGE: return Math.min(1.0, n.receivedSignals[3] || 0);
+                case SENSOR_SIG_ROOT:    return Math.min(1.0, n.receivedSignals[4] || 0);
+                case SENSOR_SIG_SEED:    return Math.min(1.0, n.receivedSignals[5] || 0);
+                case SENSOR_SIG_SENSING: return Math.min(1.0, n.receivedSignals[6] || 0);
+                case SENSOR_SIG_MOTILE:  return Math.min(1.0, n.receivedSignals[7] || 0);
+                case SENSOR_SUGAR:       return Math.max(0, Math.min(1.0, n.sugar / Math.max(1, n.getSugarCapacity())));
+                case SENSOR_WATER:       return Math.max(0, Math.min(1.0, n.water / Math.max(1, n.getWaterCapacity())));
+                case SENSOR_AGE:         return Math.min(1.0, n.age / genome.globalParams[0]);
+                case SENSOR_SIZE:        return Math.min(1.0, n.size / n.getSizeCap());
+                case SENSOR_STRESS:      return Math.min(1.0, n.stress || 0);
+                case SENSOR_IS_ATTACHED: return n.parentNode ? 1.0 : 0.0;
+                case SENSOR_ENV_LIGHT:   return Math.min(1.0, getLightAt(n.x, n.y));
+                case SENSOR_ENV_WATER:   return Math.min(1.0, envParams.waterMaxCapacity > 0 ? getWaterAt(n.x, n.y) / envParams.waterMaxCapacity : 0);
+                case SENSOR_ENV_NUTRIENT:return Math.min(1.0, typeof getNutrientAt === 'function' ? getNutrientAt(n.x, n.y) : 0);
+                case SENSOR_ALWAYS:      return 1.0;
+                default: return 0.0;
+            }
+        };
+
+        // --- CONDITION 1 ---
+        let val1 = readSensor(genome.sensor1[pIdx]);
+        let op1 = genome.operator1[pIdx];
+        let thresh1 = genome.threshold1[pIdx];
+        let pass1 = op1 === OP_LESS_THAN ? (val1 < thresh1) : (val1 > thresh1);
+        if (!pass1) continue;
+
+        // --- CONDITION 2 ---
+        let val2 = readSensor(genome.sensor2[pIdx]);
+        let op2 = genome.operator2[pIdx];
+        let thresh2 = genome.threshold2[pIdx];
+        let pass2 = op2 === OP_LESS_THAN ? (val2 < thresh2) : (val2 > thresh2);
+        if (!pass2) continue;
+
+        // --- ACTION EXECUTION ---
+        let act = genome.actionType[pIdx];
+        if (act === ACT_GROW) {
+            let tSlot = genome.targetSlot[pIdx];
+            if (n.firedSlots && n.firedSlots[tSlot]) {
+                // The specifically requested slot has already fired/built something.
+                // Do NOT trigger this pipeline's growth action again. Skip to next rule.
+                continue;
+            }
+
+            n.wantsToGrow = true;
+            n.growTargetSlot = tSlot;
+            n.growBias = [
+                genome.traitBias[pIdx * 8 + 0], genome.traitBias[pIdx * 8 + 1],
+                genome.traitBias[pIdx * 8 + 2], genome.traitBias[pIdx * 8 + 3],
+                genome.traitBias[pIdx * 8 + 4], genome.traitBias[pIdx * 8 + 5],
+                genome.traitBias[pIdx * 8 + 6], genome.traitBias[pIdx * 8 + 7]
+            ];
+            if (nodeAudit) nodeAudit.firedRuleIndex = pIdx;
+            break; // Stop evaluating lower priority pipelines once we decide to grow
+            
+        } else if (act === ACT_DETACH) {
+            if (n.parentNode) {
+                if (typeof detachNodeFromParent === 'function') detachNodeFromParent(n);
+                if (nodeAudit) nodeAudit.firedRuleIndex = pIdx;
+                break;
+            }
+        } else if (act === ACT_DIE) {
+            n.alive = false;
+            if (nodeAudit) nodeAudit.firedRuleIndex = pIdx;
+            break;
+        } else if (act === ACT_STORE) {
+            n.wantsToGrow = false; // Banking resources
+            if (nodeAudit) nodeAudit.firedRuleIndex = pIdx;
+            break; 
+        } else if (act === ACT_ADJUST_PROPERTY) {
+            // Future implementation
+            if (nodeAudit) nodeAudit.firedRuleIndex = pIdx;
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // MAIN LIFE TICK LOOP
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -503,6 +614,18 @@ function updateSimulation() {
 
         // Respiration costs sugar and water based on metabolic mass (size) and traits
         let respRate = n.getMetabolicRate();
+        
+        // --- METABOLIC PENALTY FOR EXTREME PHYSICS ---
+        // Evolving massive xylem pipes or rapid canalization significantly increases base metabolic cost
+        if (n.genome && n.genome.globalParams) {
+            let hydraulic = n.genome.globalParams[2] || 1.3;
+            let canalization = n.genome.globalParams[5] || 0.03;
+            let metabolicMultiplier = n.genome.globalParams[7] || 1.0;
+            
+            let penalty = (hydraulic * 0.005) + (canalization * 0.1); 
+            respRate = (respRate * metabolicMultiplier) + penalty;
+        }
+        
         n.water -= respRate;
         n.sugar -= respRate;
 
@@ -530,6 +653,7 @@ function updateSimulation() {
         }
 
         // Calculate Stress based on dehydration (low turgor), starvation (low sugar), and physical stress/density
+        n.turgor = constrain(n.water / max(1, n.getWaterCapacity()), 0, 1);
         let sugarRatio = constrain(n.sugar / max(1, n.getSugarCapacity()), 0, 1);
         let turgorWeight = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.stressTurgorWeight !== undefined) ? WorldGenome.constants.stressTurgorWeight : 0.4;
         let sugarWeight = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.stressSugarWeight !== undefined) ? WorldGenome.constants.stressSugarWeight : 0.4;
@@ -648,20 +772,10 @@ function updateSimulation() {
         }
     }
 
-    // === STEP 7: GENOME RULES EVALUATION ===
+    // === STEP 7: GENOME RULES EVALUATION (Bitflag SoA Engine) ===
     for (let i = 0; i < nodes.length; i++) {
         let n = nodes[i];
         if (!n.alive) continue;
-
-        // Trace rules for inspected node
-        if (nodeAudit && n === inspectedNode && n.genome && n.genome.instructionRules) {
-            let ruleTraces = [];
-            for (let rIdx = 0; rIdx < n.genome.instructionRules.length; rIdx++) {
-                let trace = n.genome.evaluateRuleWithTrace(rIdx, n);
-                if (trace) ruleTraces.push(trace);
-            }
-            nodeAudit.rules = ruleTraces;
-        }
 
         // If this node is currently actively building a meristem bud, let it finish construction before accepting new triggers
         if (n.activeBuildSlot !== undefined) {
@@ -678,24 +792,9 @@ function updateSimulation() {
         }
 
         n.wantsToGrow = false;
-
-        if (n.genome.compiledRules) {
-            for (let rIdx = 0; rIdx < n.genome.compiledRules.length; rIdx++) {
-                let rule = n.genome.compiledRules[rIdx];
-                if (rule.check(n)) {
-                    let executed = rule.execute(n); // Executes action and returns true if an action took effect
-                    if (executed) {
-                        if (nodeAudit && n === inspectedNode) {
-                            nodeAudit.firedRuleIndex = rIdx;
-                        }
-                        if (n.wantsToGrow) {
-                            // Once a growth action is queued for this tick, stop evaluating subsequent lower-priority rules
-                            break;
-                        }
-                    }
-                }
-            }
-        }
+        
+        // Pass nodeAudit object to track which pipeline fired for the inspector UI
+        evaluateNodeGenetics(n, n.genome, (nodeAudit && n === inspectedNode) ? nodeAudit : null);
     }
 
     // === STEP 8: MERISTEM BUDDING (REPRODUCTION) ===
@@ -832,6 +931,7 @@ function updateSimulation() {
                         if (Math.random() < MutationEngine.config.mutationRate) {
                             let parentSpeciesId = n.genome ? n.genome.speciesId : 'seed1';
                             childGenome = MutationEngine.mutateGenome(n.genome);
+                            childGenome.speciesId = parentSpeciesId + '_' + Math.random().toString(36).substr(2, 5);
                             childGenome.parentSpeciesId = parentSpeciesId;
                             childTraits = MutationEngine.mutateTraits(bias, MutationEngine.config.traitDriftRate);
                             childGeneration = (n.generation || 1) + 1;

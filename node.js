@@ -213,8 +213,9 @@ class Node {
         if (this.traits[4] > 0.40) return base * 2.0;
         // Subterranean roots: Enduring ground anchors (1.4x)
         if (this.traits[5] > 0.40) return base * 1.4;
-        // Active leaves: Seasonal turnover (0.9x)
-        return base * 0.9;
+        // Active leaves: Extended lifespan for sustained photosynthesis (2.5x)
+        if (this.traits[0] > 0.40) return base * 2.5;
+        return base * 1.0;
     }
 
     /**

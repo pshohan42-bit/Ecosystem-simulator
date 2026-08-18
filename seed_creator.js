@@ -19,7 +19,7 @@ const DEFAULT_SEED_BOOK = [
         icon: "🌿",
         category: "Custom",
         author: "User",
-        description: "Horizontal ground runner with 50% Seed, 22% Storage, and 10% Root. Expands laterally across the ground, anchoring roots at nodal intervals to form a resilient linked web.",
+        description: "A fast-growing creeping vine that roots down and climbs up. Prioritizes seed production over endless climbing.",
         size: 6,
         waterFrac: 1,
         sugarFrac: 1,
@@ -37,189 +37,23 @@ const DEFAULT_SEED_BOOK = [
             signalRange: [250, 300, 250, 250, 250, 280, 280, 250],
             slotFiringOrder: [2, 4, 3, 1, 5, 0]
         },
-        instructionRules: [
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.4 },
-                    { op: "EQ", type: "VAR", left: "isAttached", right: 1 },
-                    { op: "GT", type: "VAR", left: "sizeRatio", right: 0.8 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.65 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.65 }
-                ],
-                actions: [{ type: "DETACH" }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.4 },
-                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
-                    { op: "LT", type: "SIGNAL", left: "root", right: 0.5 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 1, bias: [0, 0, 0, 0, 0, 1, 0, 0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.4 },
-                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
-                    { op: "LT", type: "SIGNAL", left: "photo", right: 0.02 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [1, 0, 0, 0, 0, 0, 0, 0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.4 },
-                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.9 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.9 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 3, bias: [0.1, 0.7, 0, 0, 0.1, 0.1, 0, 0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.4 },
-                    { op: "LT", type: "SIGNAL", left: "photo", right: 0.8 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.2 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.9, 0, 0, 0, 0.1, 0, 0, 0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.4 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.9 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.9 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 3, bias: [0.1, 0.7, 0, 0, 0.1, 0.1, 0, 0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.4 },
-                    { op: "LT", type: "SIGNAL", left: "root", right: 0.02 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.2 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 1, bias: [0, 0, 0, 0, 0.1, 0.9, 0, 0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.4 },
-                    { op: "GT", type: "VAR", left: "age", right: 45 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.6 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.6 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 4, bias: [0.1, 0.08, 0, 0, 0.22, 0.1, 0.5, 0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitRoot", right: 0.4 },
-                    { op: "LT", type: "SIGNAL", left: "root", right: 0.02 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.18 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 3, bias: [0, 0, 0, 0, 0.1, 0.9, 0, 0] }]
-            }
-        ]
-    },
-    {
-        id: "tree_runner",
-        name: "Tree",
-        icon: "🌳",
-        category: "Custom Variety",
-        author: "User",
-        description: "Horizontal ground runner with 50% Seed, 22% Storage, and 10% Root. Expands laterally across the ground, anchoring roots at nodal intervals to form a resilient linked web.",
-        size: 6,
-        waterFrac: 1,
-        sugarFrac: 1,
-        traits: [0.1, 0.08, 0, 0, 0.22, 0.1, 0.5, 0],
-        genomeParams: {
-            sizeMaturityThreshold: 0.95,
-            hydraulicConductivity: 1.3,
-            sugarConductivity: 0.7,
-            transpirationRate: 0.0035,
-            canalizationRate: 0.03,
-            connectorDecayRate: 0.0008,
-            maxAge: 28000,
-            signalEmissionRate: [1, 1.2, 1, 1, 1, 1.2, 1.2, 1],
-            signalDecayRate: [0.015, 0.01, 0.015, 0.015, 0.015, 0.012, 0.012, 0.015],
-            signalRange: [250, 300, 250, 250, 250, 280, 280, 250],
-            slotFiringOrder: [2, 4, 3, 1, 5, 0]
-        },
-        instructionRules: [
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.4 },
-                    { op: "EQ", type: "VAR", left: "isAttached", right: 1 },
-                    { op: "GT", type: "VAR", left: "sizeRatio", right: 0.8 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.65 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.65 }
-                ],
-                actions: [{ type: "DETACH" }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.4 },
-                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
-                    { op: "LT", type: "SIGNAL", left: "root", right: 0.5 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 1, bias: [0, 0, 0, 0, 0, 1, 0, 0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.4 },
-                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
-                    { op: "LT", type: "SIGNAL", left: "photo", right: 0.02 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [1, 0, 0, 0, 0, 0, 0, 0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.4 },
-                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.9 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.9 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 3, bias: [0.1, 0.7, 0, 0, 0.1, 0.1, 0, 0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.4 },
-                    { op: "LT", type: "SIGNAL", left: "photo", right: 0.8 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.2 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.9, 0, 0, 0, 0.1, 0, 0, 0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.4 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.8 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.8 },
-                    { op: "GT", type: "SIGNAL", left: "seed", right: 0.2 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 3, bias: [0.1, 0.7, 0, 0, 0.1, 0.1, 0, 0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.4 },
-                    { op: "LT", type: "SIGNAL", left: "root", right: 0.06 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.2 },
-                    { op: "LT", type: "VAR", left: "waterRatio", right: 0.2 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 1, bias: [0, 0, 0, 0, 0.1, 0.9, 0, 0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitBranch", right: 0.4 },
-                    { op: "GT", type: "VAR", left: "age", right: 45 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.9 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.9 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 5, bias: [0.1, 0.08, 0, 0, 0.22, 0.1, 0.5, 0] }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitRoot", right: 0.4 },
-                    { op: "LT", type: "SIGNAL", left: "root", right: 0.02 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.3 },
-                    { op: "LT", type: "VAR", left: "waterRatio", right: 0.3 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 3, bias: [0, 0, 0, 0, 0.1, 0.9, 0, 0] }]
-            }
+        pipelines: [
+            { active: true, epiTrait: 6, epiThreshold: 0.4, sensor1: 13, operator1: 1, threshold1: 0.0, sensor2: 11, operator2: 1, threshold2: 0.8, actionType: 1, targetSlot: 0, traitBias: [0,0,0,0,0,0,0,0] },
+            { active: true, epiTrait: 6, epiThreshold: 0.4, sensor1: 13, operator1: 0, threshold1: 1.0, sensor2: 4, operator2: 0, threshold2: 0.5, actionType: 0, targetSlot: 1, traitBias: [0, 0, 0, 0, 0, 1.0, 0, 0] },
+            { active: true, epiTrait: 6, epiThreshold: 0.4, sensor1: 13, operator1: 0, threshold1: 1.0, sensor2: 0, operator2: 0, threshold2: 0.05, actionType: 0, targetSlot: 2, traitBias: [0.8, 0.1, 0, 0, 0.1, 0, 0, 0] },
+            { active: true, epiTrait: 6, epiThreshold: 0.4, sensor1: 13, operator1: 0, threshold1: 1.0, sensor2: 8, operator2: 1, threshold2: 0.6, actionType: 0, targetSlot: 3, traitBias: [0.1, 0.7, 0, 0, 0.1, 0, 0.1, 0] },
+            { active: true, epiTrait: 1, epiThreshold: 0.4, sensor1: 0, operator1: 0, threshold1: 0.8, sensor2: 8, operator2: 1, threshold2: 0.25, actionType: 0, targetSlot: 4, traitBias: [0.8, 0.1, 0, 0, 0.1, 0, 0, 0] },
+            { active: true, epiTrait: 1, epiThreshold: 0.4, sensor1: 10, operator1: 1, threshold1: 0.4, sensor2: 8, operator2: 1, threshold2: 0.6, actionType: 0, targetSlot: 2, traitBias: [0.1, 0.08, 0, 0, 0.22, 0.1, 0.5, 0] },
+            { active: true, epiTrait: 1, epiThreshold: 0.4, sensor1: 1, operator1: 0, threshold1: 0.9, sensor2: 8, operator2: 1, threshold2: 0.7, actionType: 0, targetSlot: 3, traitBias: [0.1, 0.7, 0, 0, 0.1, 0, 0.1, 0] },
+            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
+            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
+            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
+            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
+            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
+            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
+            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
+            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
+            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] }
         ]
     }
 ];
@@ -241,8 +75,31 @@ function createGenomeFromConfig(config) {
     if (config && config.genomeParams) {
         Object.assign(g, config.genomeParams);
     }
-    if (config && config.instructionRules) {
-        g.compileRules(config.instructionRules);
+    if (config && config.pipelines) {
+        for (let i = 0; i < config.pipelines.length; i++) {
+            if (i >= 16) break;
+            let p = config.pipelines[i];
+            if (p.active) {
+                g.activeFlags |= (1 << i);
+            } else {
+                g.activeFlags &= ~(1 << i);
+            }
+            g.epiTrait[i] = p.epiTrait || 0;
+            g.epiThreshold[i] = p.epiThreshold || 0;
+            g.sensor1[i] = p.sensor1 || 0;
+            g.operator1[i] = p.operator1 || 0;
+            g.threshold1[i] = p.threshold1 || 0;
+            g.sensor2[i] = p.sensor2 || 0;
+            g.operator2[i] = p.operator2 || 0;
+            g.threshold2[i] = p.threshold2 || 0;
+            g.actionType[i] = p.actionType || 0;
+            g.targetSlot[i] = p.targetSlot || 0;
+            if (p.traitBias && p.traitBias.length === 8) {
+                for (let t = 0; t < 8; t++) {
+                    g.traitBias[i * 8 + t] = p.traitBias[t];
+                }
+            }
+        }
     }
     return g;
 }
@@ -253,7 +110,7 @@ const createCustomGenome = createGenomeFromConfig;
  */
 function loadSeedBookLibrary() {
     try {
-        let saved = localStorage.getItem('ecosystem_seed_book_v26');
+        let saved = localStorage.getItem('ecosystem_seed_book_v28');
         if (saved) {
             let parsed = JSON.parse(saved);
             if (Array.isArray(parsed) && parsed.length > 0) {
@@ -271,7 +128,7 @@ function loadSeedBookLibrary() {
 
 function saveSeedBookLibrary() {
     try {
-        localStorage.setItem('ecosystem_seed_book_v26', JSON.stringify(seedBookLibrary));
+        localStorage.setItem('ecosystem_seed_book_v28', JSON.stringify(seedBookLibrary));
     } catch (e) {
         console.warn("Could not save Seed Book to localStorage:", e);
     }
@@ -969,6 +826,148 @@ function initSeedCreatorWorkspace() {
     bindParamSlider('sl-gp-canal', 'val-gp-canal', 'canalizationRate', 0.0, 0.2, true);
     bindParamSlider('sl-gp-decay', 'val-gp-decay', 'connectorDecayRate', 0.0, 0.02, true);
 
+    function bindArrayParamInput(id, paramKey) {
+        let txt = document.getElementById(id);
+        if (!txt) return;
+        txt.addEventListener('change', () => {
+            let parts = txt.value.split(',').map(s => parseFloat(s.trim()));
+            let valid = parts.filter(n => !isNaN(n));
+            if (valid.length === 8) {
+                if (!customSeedConfig.genomeParams) customSeedConfig.genomeParams = {};
+                customSeedConfig.genomeParams[paramKey] = valid;
+                txt.value = valid.join(', ');
+                syncFinalGenomeJson();
+            }
+        });
+    }
+
+    bindArrayParamInput('txt-gp-sigEmission', 'signalEmissionRate');
+    bindArrayParamInput('txt-gp-sigDecay', 'signalDecayRate');
+    bindArrayParamInput('txt-gp-sigRange', 'signalRange');
+
+    function renderVisualRulesList() {
+        let visualList = document.getElementById('sc-rules-visual-list');
+        if (!visualList) return;
+        visualList.innerHTML = '';
+
+        if (!customSeedConfig || !customSeedConfig.pipelines) {
+            visualList.innerHTML = '<div style="color:var(--text-muted); font-size:0.7rem;">No pipelines defined in genome.</div>';
+            return;
+        }
+
+        const sensorOptions = [
+            {val: 17, text: 'ALWAYS (1.0)'},
+            {val: 13, text: 'IS_ATTACHED'},
+            {val: 11, text: 'SIZE'},
+            {val: 10, text: 'AGE'},
+            {val: 9,  text: 'WATER'},
+            {val: 8,  text: 'SUGAR'},
+            {val: 0,  text: 'SIG_PHOTO'},
+            {val: 1,  text: 'SIG_BRANCH'},
+            {val: 4,  text: 'SIG_ROOT'}
+        ];
+
+        const opOptions = [
+            {val: 1, text: '>'},
+            {val: 0, text: '<'}
+        ];
+
+        const actionOptions = [
+            {val: 0, text: 'GROW'},
+            {val: 1, text: 'DETACH'},
+            {val: 2, text: 'STORE'},
+            {val: 3, text: 'DIE'}
+        ];
+
+        customSeedConfig.pipelines.forEach((p, idx) => {
+            let card = document.createElement('div');
+            card.className = 'sc-rule-card';
+            card.style.opacity = p.active ? '1.0' : '0.5';
+
+            let sensorHtml = (sensorKey, opKey, threshKey) => `
+                <div style="display:flex; gap:4px; align-items:center; margin-bottom:4px;">
+                    <select class="p-sensor" data-key="${sensorKey}">
+                        ${sensorOptions.map(opt => `<option value="${opt.val}" ${p[sensorKey] === opt.val ? 'selected' : ''}>${opt.text}</option>`).join('')}
+                    </select>
+                    <select class="p-op" data-key="${opKey}">
+                        ${opOptions.map(opt => `<option value="${opt.val}" ${p[opKey] === opt.val ? 'selected' : ''}>${opt.text}</option>`).join('')}
+                    </select>
+                    <input type="number" step="0.05" class="p-thresh" data-key="${threshKey}" value="${p[threshKey]}" style="width:60px;">
+                </div>
+            `;
+
+            card.innerHTML = `
+                <div class="sc-rule-card-header" style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <input type="checkbox" class="p-active" ${p.active ? 'checked' : ''} title="Enable/Disable Pipeline">
+                        <strong style="color:var(--text-main); font-size:0.75rem;">Slot ${idx}</strong>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:4px; font-size:0.65rem;">
+                        <span>Gate:</span>
+                        <input type="number" class="p-epi" min="0" max="7" value="${p.epiTrait}" style="width:35px;" title="Tissue Index (0-7)">
+                        <span>></span>
+                        <input type="number" step="0.05" class="p-epi-thresh" value="${p.epiThreshold}" style="width:50px;">
+                    </div>
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:4px; border-top:1px dashed rgba(255,255,255,0.1); padding-top:6px; margin-bottom:6px;">
+                    <span style="font-size:0.65rem; color:var(--text-muted); font-weight:600;">SENSORS (AND)</span>
+                    ${sensorHtml('sensor1', 'operator1', 'threshold1')}
+                    ${sensorHtml('sensor2', 'operator2', 'threshold2')}
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:4px; border-top:1px dashed rgba(255,255,255,0.1); padding-top:6px;">
+                    <span style="font-size:0.65rem; color:var(--text-muted); font-weight:600;">ACTION</span>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <select class="p-action">
+                            ${actionOptions.map(opt => `<option value="${opt.val}" ${p.actionType === opt.val ? 'selected' : ''}>${opt.text}</option>`).join('')}
+                        </select>
+                        <span style="font-size:0.65rem;">Target:</span>
+                        <input type="number" min="0" max="5" class="p-target" value="${p.targetSlot}" style="width:35px;">
+                    </div>
+                    <div style="display:flex; gap:4px; align-items:center; margin-top:4px;">
+                        <span style="font-size:0.65rem;">Bias:</span>
+                        <input type="text" class="p-bias" value="${p.traitBias.join(', ')}" style="flex:1;">
+                    </div>
+                </div>
+            `;
+
+            let bindChange = (selector, key, isFloat, isArray) => {
+                let els = card.querySelectorAll(selector);
+                els.forEach(el => {
+                    el.addEventListener('change', (e) => {
+                        if (el.type === 'checkbox') {
+                            p[key] = el.checked;
+                        } else if (isArray) {
+                            let parts = e.target.value.split(',').map(s => parseFloat(s.trim()));
+                            if (parts.length === 8 && parts.every(val => !isNaN(val))) {
+                                p[key] = parts;
+                            }
+                        } else {
+                            p[key] = isFloat ? parseFloat(e.target.value) : parseInt(e.target.value);
+                        }
+                        syncFinalGenomeJson();
+                        renderVisualRulesList();
+                    });
+                });
+            };
+
+            bindChange('.p-active', 'active', false, false);
+            bindChange('.p-epi', 'epiTrait', false, false);
+            bindChange('.p-epi-thresh', 'epiThreshold', true, false);
+            
+            card.querySelectorAll('.p-sensor').forEach(el => el.addEventListener('change', e => { p[e.target.dataset.key] = parseInt(e.target.value); syncFinalGenomeJson(); renderVisualRulesList(); }));
+            card.querySelectorAll('.p-op').forEach(el => el.addEventListener('change', e => { p[e.target.dataset.key] = parseInt(e.target.value); syncFinalGenomeJson(); renderVisualRulesList(); }));
+            card.querySelectorAll('.p-thresh').forEach(el => el.addEventListener('change', e => { p[e.target.dataset.key] = parseFloat(e.target.value); syncFinalGenomeJson(); renderVisualRulesList(); }));
+
+            bindChange('.p-action', 'actionType', false, false);
+            bindChange('.p-target', 'targetSlot', false, false);
+            bindChange('.p-bias', 'traitBias', false, true);
+
+            visualList.appendChild(card);
+        });
+    }
+
     let txtFiringOrder = document.getElementById('txt-gp-firingOrder');
     if (txtFiringOrder) {
         txtFiringOrder.addEventListener('change', () => {
@@ -980,8 +979,6 @@ function initSeedCreatorWorkspace() {
             syncFinalGenomeJson();
         });
     }
-
-    let visualList = document.getElementById('sc-rules-visual-list');
 
     // Add Rule Button
     let btnAddRule = document.getElementById('btn-sc-add-rule');
@@ -1136,302 +1133,7 @@ function initSeedCreatorWorkspace() {
         return `<strong>IF</strong> ${condStr} &rarr; <strong>THEN</strong> ${actStr}`;
     }
 
-    // Render visual rules list
-    function renderVisualRulesList() {
-        if (!visualList) return;
-        visualList.innerHTML = '';
-
-        if (!customSeedConfig.instructionRules || customSeedConfig.instructionRules.length === 0) {
-            visualList.innerHTML = `<div style="font-size:0.72rem; color:var(--text-muted); padding:10px; text-align:center; font-style:italic;">No rules defined. Click '+ Add Rule' above.</div>`;
-            return;
-        }
-
-        customSeedConfig.instructionRules.forEach((rule, rIdx) => {
-            let card = document.createElement('div');
-            card.className = 'sc-rule-card';
-
-            let cardHeader = document.createElement('div');
-            cardHeader.className = 'sc-rule-card-header';
-            cardHeader.innerHTML = `
-                <div style="display:flex; align-items:center; gap:8px;">
-                    <span class="sc-rule-title">Rule #${rIdx + 1}</span>
-                    <button class="sc-order-btn sc-btn-up" title="Move Up (Higher Priority)" ${rIdx === 0 ? 'disabled style="opacity:0.3; cursor:not-allowed; padding:1px 6px; font-size:0.68rem; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:3px; color:var(--text-muted);"' : 'style="padding:1px 6px; font-size:0.68rem; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); border-radius:3px; color:var(--text-main); cursor:pointer;"'}>▲</button>
-                    <button class="sc-order-btn sc-btn-down" title="Move Down (Lower Priority)" ${rIdx === customSeedConfig.instructionRules.length - 1 ? 'disabled style="opacity:0.3; cursor:not-allowed; padding:1px 6px; font-size:0.68rem; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:3px; color:var(--text-muted);"' : 'style="padding:1px 6px; font-size:0.68rem; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); border-radius:3px; color:var(--text-main); cursor:pointer;"'}>▼</button>
-                </div>
-                <button class="sc-delete-btn" title="Delete entire rule">🗑 Delete</button>
-            `;
-            if (rIdx > 0) {
-                cardHeader.querySelector('.sc-btn-up').addEventListener('click', () => {
-                    let temp = customSeedConfig.instructionRules[rIdx];
-                    customSeedConfig.instructionRules[rIdx] = customSeedConfig.instructionRules[rIdx - 1];
-                    customSeedConfig.instructionRules[rIdx - 1] = temp;
-                    renderVisualRulesList();
-                    syncFinalGenomeJson();
-                });
-            }
-            if (rIdx < customSeedConfig.instructionRules.length - 1) {
-                cardHeader.querySelector('.sc-btn-down').addEventListener('click', () => {
-                    let temp = customSeedConfig.instructionRules[rIdx];
-                    customSeedConfig.instructionRules[rIdx] = customSeedConfig.instructionRules[rIdx + 1];
-                    customSeedConfig.instructionRules[rIdx + 1] = temp;
-                    renderVisualRulesList();
-                    syncFinalGenomeJson();
-                });
-            }
-            cardHeader.querySelector('.sc-delete-btn').addEventListener('click', () => {
-                customSeedConfig.instructionRules.splice(rIdx, 1);
-                renderVisualRulesList();
-                syncFinalGenomeJson();
-            });
-            card.appendChild(cardHeader);
-
-            // Conditions Header with '+ Add Condition' button
-            let condHeader = document.createElement('div');
-            condHeader.style.display = 'flex';
-            condHeader.style.justifyContent = 'space-between';
-            condHeader.style.alignItems = 'center';
-            condHeader.style.marginTop = '6px';
-            condHeader.style.marginBottom = '4px';
-            condHeader.innerHTML = `
-                <span style="font-size:0.68rem; color:var(--text-muted); font-weight:600; text-transform:uppercase;">Conditions (All Must Match)</span>
-                <button class="sc-add-cond-btn" style="padding:2px 8px; font-size:0.66rem; background:rgba(45,212,191,0.12); border:1px solid rgba(45,212,191,0.3); border-radius:3px; color:#2dd4bf; cursor:pointer; font-weight:600;" title="Add new condition to this rule">+ Add Condition</button>
-            `;
-            condHeader.querySelector('.sc-add-cond-btn').addEventListener('click', () => {
-                if (!rule.conditions) rule.conditions = [];
-                rule.conditions.push({ op: "GT", type: "VAR", left: "sugarRatio", right: 0.30 });
-                renderVisualRulesList();
-                syncFinalGenomeJson();
-            });
-            card.appendChild(condHeader);
-
-            rule.conditions.forEach((cond, cIdx) => {
-                let condRow = document.createElement('div');
-                condRow.className = 'sc-condition-row';
-
-                let typeHtml = `
-                    <select class="sc-cond-type" title="Condition Type">
-                        <option value="VAR" ${cond.type === 'VAR' ? 'selected' : ''}>Local Var</option>
-                        <option value="ENV" ${cond.type === 'ENV' ? 'selected' : ''}>Environment</option>
-                        <option value="SIGNAL" ${cond.type === 'SIGNAL' ? 'selected' : ''}>Signal</option>
-                    </select>
-                `;
-
-                let leftOptions = [];
-                if (cond.type === 'VAR') {
-                    leftOptions = [
-                        'sugar', 'sugarRatio', 'water', 'waterRatio', 'turgor', 'stress', 'size', 'sizeRatio', 'age', 'isAttached', 'isFree',
-                        'traitPhoto', 'traitBranch', 'traitMotile', 'traitDefense',
-                        'traitStorage', 'traitRoot', 'traitSeed', 'traitSensing'
-                    ];
-                } else if (cond.type === 'ENV') {
-                    leftOptions = ['light', 'water', 'nutrients'];
-                } else {
-                    leftOptions = ['photo', 'branch', 'motile', 'defense', 'storage', 'root', 'seed', 'sensing', '0', '1', '2', '3', '4', '5', '6', '7'];
-                }
-
-                let leftHtml = `
-                    <select class="sc-cond-left" title="Left Value Variable">
-                        ${leftOptions.map(opt => `<option value="${opt}" ${cond.left === opt ? 'selected' : ''}>${opt}</option>`).join('')}
-                    </select>
-                `;
-
-                let opHtml = `
-                    <select class="sc-cond-op" title="Comparison Operator">
-                        <option value="GT" ${cond.op === 'GT' ? 'selected' : ''}>&gt;</option>
-                        <option value="LT" ${cond.op === 'LT' ? 'selected' : ''}>&lt;</option>
-                        <option value="EQ" ${cond.op === 'EQ' ? 'selected' : ''}>=</option>
-                    </select>
-                `;
-
-                let rightValue = typeof cond.right === 'number' ? cond.right : 0.5;
-                let rightHtml = `
-                    <input type="number" class="sc-cond-right" step="0.05" style="width: 60px;" value="${rightValue}" title="Right Constant Value">
-                `;
-
-                condRow.innerHTML = `
-                    ${typeHtml}
-                    ${leftHtml}
-                    ${opHtml}
-                    ${rightHtml}
-                    <button class="sc-delete-btn sc-cond-delete" title="Delete condition">✕</button>
-                `;
-
-                condRow.querySelector('.sc-cond-type').addEventListener('change', (e) => {
-                    cond.type = e.target.value;
-                    if (cond.type === 'VAR') cond.left = 'sugarRatio';
-                    else if (cond.type === 'ENV') cond.left = 'light';
-                    else cond.left = 'root';
-                    renderVisualRulesList();
-                });
-
-                condRow.querySelector('.sc-cond-left').addEventListener('change', (e) => {
-                    cond.left = e.target.value;
-                    syncFinalGenomeJson();
-                    renderVisualRulesList();
-                });
-                condRow.querySelector('.sc-cond-op').addEventListener('change', (e) => {
-                    cond.op = e.target.value;
-                    syncFinalGenomeJson();
-                    renderVisualRulesList();
-                });
-                condRow.querySelector('.sc-cond-right').addEventListener('change', (e) => {
-                    cond.right = parseFloat(e.target.value) || 0;
-                    syncFinalGenomeJson();
-                    renderVisualRulesList();
-                });
-                condRow.querySelector('.sc-cond-delete').addEventListener('click', () => {
-                    rule.conditions.splice(cIdx, 1);
-                    renderVisualRulesList();
-                });
-
-                card.appendChild(condRow);
-            });
-
-            // Actions Header with '+ Add Action' button
-            let actHeader = document.createElement('div');
-            actHeader.style.display = 'flex';
-            actHeader.style.justifyContent = 'space-between';
-            actHeader.style.alignItems = 'center';
-            actHeader.style.marginTop = '8px';
-            actHeader.style.marginBottom = '4px';
-            actHeader.innerHTML = `
-                <span style="font-size:0.68rem; color:var(--text-muted); font-weight:600; text-transform:uppercase;">Actions (Triggered if Conditions Met)</span>
-                <button class="sc-add-act-btn" style="padding:2px 8px; font-size:0.66rem; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); border-radius:3px; color:#38bdf8; cursor:pointer; font-weight:600;" title="Add new action to this rule">+ Add Action</button>
-            `;
-            actHeader.querySelector('.sc-add-act-btn').addEventListener('click', () => {
-                if (!rule.actions) rule.actions = [];
-                rule.actions.push({ type: "GROW_MERISTEM", slot: 3, bias: [0.1, 0.7, 0, 0, 0.1, 0.1, 0, 0] });
-                renderVisualRulesList();
-                syncFinalGenomeJson();
-            });
-            card.appendChild(actHeader);
-
-            rule.actions.forEach((act, aIdx) => {
-                let actRow = document.createElement('div');
-                actRow.className = 'sc-action-row';
-
-                let typeHtml = `
-                    <select class="sc-act-type" title="Action Type" style="margin-bottom:4px;">
-                        <option value="GROW_MERISTEM" ${act.type === 'GROW_MERISTEM' ? 'selected' : ''}>Grow Meristem</option>
-                        <option value="DETACH" ${act.type === 'DETACH' ? 'selected' : ''}>Detach</option>
-                        <option value="ADJUST_PROPERTY" ${act.type === 'ADJUST_PROPERTY' ? 'selected' : ''}>Adjust Property</option>
-                        <option value="DIE" ${act.type === 'DIE' ? 'selected' : ''}>Die</option>
-                    </select>
-                `;
-
-                let detailsHtml = '';
-                if (act.type === 'GROW_MERISTEM') {
-                    let biasStr = act.bias ? act.bias.join(', ') : '0,0,0,0,0,0,0,0';
-                    detailsHtml = `
-                        <div style="display:flex; gap:4px; align-items:center;">
-                            <span style="font-size:0.65rem;">Slot:</span>
-                            <input type="number" class="sc-act-slot" min="0" max="5" step="1" value="${act.slot !== undefined ? act.slot : ''}" placeholder="auto" style="width:40px;">
-                            <span style="font-size:0.65rem; margin-left:4px;">Bias:</span>
-                            <input type="text" class="sc-act-bias" value="${biasStr}" title="8 trait numbers" style="flex:1;">
-                        </div>
-                    `;
-                } else if (act.type === 'ADJUST_PROPERTY') {
-                    detailsHtml = `
-                        <div style="display:flex; gap:4px; align-items:center;">
-                            <span style="font-size:0.65rem;">Prop:</span>
-                            <select class="sc-act-prop">
-                                <option value="sizeCap" ${act.prop === 'sizeCap' ? 'selected' : ''}>sizeCap</option>
-                            </select>
-                            <span style="font-size:0.65rem; margin-left:4px;">Amt:</span>
-                            <input type="number" class="sc-act-amount" step="0.5" value="${act.amount || 0}" style="width:50px;">
-                        </div>
-                    `;
-                }
-
-                actRow.innerHTML = `
-                    <div style="display:flex; justify-content:space-between;">
-                        ${typeHtml}
-                        <button class="sc-delete-btn sc-act-delete" title="Delete action">✕</button>
-                    </div>
-                    ${detailsHtml}
-                `;
-
-                actRow.querySelector('.sc-act-type').addEventListener('change', (e) => {
-                    act.type = e.target.value;
-                    if (act.type === 'GROW_MERISTEM') {
-                        act.bias = [0, 0, 0, 0, 0, 0, 0, 0];
-                        delete act.prop;
-                        delete act.amount;
-                    } else if (act.type === 'ADJUST_PROPERTY') {
-                        act.prop = 'sizeCap';
-                        act.amount = 1.0;
-                        delete act.bias;
-                        delete act.slot;
-                    } else {
-                        delete act.bias;
-                        delete act.slot;
-                        delete act.prop;
-                        delete act.amount;
-                    }
-                    renderVisualRulesList();
-                });
-
-                if (act.type === 'GROW_MERISTEM') {
-                    actRow.querySelector('.sc-act-slot').addEventListener('change', (e) => {
-                        let v = e.target.value;
-                        if (v === "") delete act.slot;
-                        else act.slot = parseInt(v);
-                        syncFinalGenomeJson();
-                        renderVisualRulesList();
-                    });
-                    actRow.querySelector('.sc-act-bias').addEventListener('change', (e) => {
-                        let parts = e.target.value.split(',').map(s => parseFloat(s.trim()));
-                        if (parts.length === 8 && parts.every(p => !isNaN(p))) {
-                            act.bias = parts;
-                            syncFinalGenomeJson();
-                            renderVisualRulesList();
-                        }
-                    });
-                } else if (act.type === 'ADJUST_PROPERTY') {
-                    actRow.querySelector('.sc-act-prop').addEventListener('change', (e) => {
-                        act.prop = e.target.value;
-                        syncFinalGenomeJson();
-                        renderVisualRulesList();
-                    });
-                    actRow.querySelector('.sc-act-amount').addEventListener('change', (e) => {
-                        act.amount = parseFloat(e.target.value) || 0.0;
-                        syncFinalGenomeJson();
-                        renderVisualRulesList();
-                    });
-                }
-
-                actRow.querySelector('.sc-act-delete').addEventListener('click', () => {
-                    rule.actions.splice(aIdx, 1);
-                    renderVisualRulesList();
-                });
-
-                card.appendChild(actRow);
-            });
-
-            // Plain English translation box
-            let plainEnglishBox = document.createElement('div');
-            plainEnglishBox.className = 'sc-plain-english-box';
-            plainEnglishBox.style.cssText = `
-                margin-top: 8px;
-                padding: 6px 8px;
-                background: rgba(45, 212, 191, 0.06);
-                border-left: 3px solid #2dd4bf;
-                border-radius: 3px;
-                font-size: 0.70rem;
-                line-height: 1.35;
-                color: #e2e8f0;
-            `;
-            plainEnglishBox.innerHTML = `
-                <div style="font-size:0.62rem; text-transform:uppercase; font-weight:700; color:#2dd4bf; margin-bottom:2px; letter-spacing:0.5px;">📖 Plain English Meaning:</div>
-                <div>${formatRuleInPlainEnglish(rule)}</div>
-            `;
-            card.appendChild(plainEnglishBox);
-
-            visualList.appendChild(card);
-        });
-
-        syncFinalGenomeJson();
-    }
+    // Removed duplicate legacy renderVisualRulesList
 
     // Synchronize UI from customSeedConfig
     function syncSeedCreatorUI() {
@@ -1524,6 +1226,14 @@ function initSeedCreatorWorkspace() {
             if (txtFiringOrder && p.slotFiringOrder) {
                 txtFiringOrder.value = p.slotFiringOrder.join(', ');
             }
+
+            let bindArrayGp = (id, key) => {
+                let txt = document.getElementById(id);
+                if (txt && p[key]) txt.value = p[key].join(', ');
+            };
+            bindArrayGp('txt-gp-sigEmission', 'signalEmissionRate');
+            bindArrayGp('txt-gp-sigDecay', 'signalDecayRate');
+            bindArrayGp('txt-gp-sigRange', 'signalRange');
         }
 
         renderVisualRulesList();
@@ -1567,8 +1277,8 @@ function initSeedCreatorWorkspace() {
                 if (!customSeedConfig.genomeParams) {
                     customSeedConfig.genomeParams = JSON.parse(JSON.stringify(DEFAULT_SEED_BOOK[0].genomeParams));
                 }
-                if (!customSeedConfig.instructionRules) {
-                    customSeedConfig.instructionRules = [];
+                if (!customSeedConfig.pipelines) {
+                    customSeedConfig.pipelines = JSON.parse(JSON.stringify(DEFAULT_SEED_BOOK[0].pipelines));
                 }
 
                 // Sync all UI inputs and visual rule cards

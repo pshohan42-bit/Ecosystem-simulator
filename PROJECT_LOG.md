@@ -2,6 +2,28 @@
 
 Cellular, biophysical ecosystem simulator modeling plants and cellular organisms with 8-trait metabolic matrices, Verlet spring physics, fluid transport (xylem/phloem), and genetic developmental rule engines.
 
+## [2026-08-19 02:23]
+- Did: Added node `turgor` continuous recalculation to `simulation.js` metabolism loop and generated unique `speciesId`s for mutated offspring seeds.
+- Why: The visual turgor ring wasn't rendering because node water capacity wasn't recalculating into turgor every tick, and the Species Tree UI wasn't registering new evolutionary clades because mutated children were reusing their parent's exact ID.
+
+## [2026-08-19 02:13]
+- Did: Fixed mismatched pipeline enumeration values between `seed_creator.js` UI and `genome.js` constants, updated `DEFAULT_SEED_BOOK`, and bumped cache-busters/localStorage to `v4`/`v28`.
+- Why: The UI was saving `actionType=1` for GROW, but the engine treated `1` as DETACH, so seeds never grew anything.
+- Next: Await user verification of the working simulation.
+
+## [2026-08-19 02:00]
+- Did: Added `?v=4` cache-busters to all script tags in `index.html` and changed `createSeedNodeFromDef` to use the dynamic `createGenomeFromConfig`.
+- Why: Aggressive browser caching was causing old versions of `seed_creator.js` and `simulation.js` to run against the new JSON default structures, throwing fatal runtime errors and displaying empty UI cards or black screens.
+
+## [2026-08-19 01:46]
+- Did: Bumped local storage key from `v26` to `v27`.
+- Why: Prevent cached legacy JSON configurations (which lacked the `pipelines` array) from loading on refresh, which resulted in an empty UI pipeline view.
+
+## [2026-08-19 01:42]
+- Did: Overhauled the Seed Creator UI to support the new 16-pipeline SoA engine architecture, including sliders for signal parameters.
+- Why: Transition away from the deprecated dynamic AST rules to ensure the UI correctly exposes the fixed Pipeline array layout.
+- Next: Await user testing or new feature requests.
+
 ## [2026-08-17 19:43]
 - Did: Initialized project log and diagnosed root anchoring timing and bud slot firing / rule execution behavior.
 - Why: Comply with agent logging rules and prepare resolution for root maturation anchoring and slot re-firing behavior.
@@ -49,6 +71,24 @@ Cellular, biophysical ecosystem simulator modeling plants and cellular organisms
 ## [2026-08-17 21:40]
 - Did: Enforced permanent `firedSlots` non-reuse lock and reordered genome rules so vegetative branch expansion evaluates before terminal seed reproduction.
 - Why: Comply with user directive that slots cannot be reused and vegetative plant architecture must grow before seeds are produced.
+
+## [2026-08-19 01:20]
+- Did: Modified Pipeline 3 in `genome.js` to explicitly require `SENSOR_IS_ATTACHED < 1.0`.
+- Why: Prevent seeds from growing a stem (and thus climbing) while they are still attached to the mother plant, ensuring they wait until detachment (via Pipeline 0).
+
+## [2026-08-19 01:15]
+- Did: Modified `computeWaterFlow` and `computeSugarFlow` in `simulation.js` to prevent `Child -> Parent` flow when the child is a Seed (`traits[6] > 0.4`).
+- Why: User requested that seeds act as a one-way parasitic sink, refusing to return sugar/water back to the mother plant even if she is dying of starvation/dehydration.
+
+## [2026-08-19 01:11]
+- Did: Increased max lifespan multiplier for leaves (traits[0] > 0.4) from 0.9x to 2.5x in `node.js`.
+- Why: User requested a longer life span for leaves, as they were turning over too quickly during the initial growth spurt.
+
+## [2026-08-19 00:58]
+- Did: Fixed a slot fallback bug in `evaluateNodeGenetics` where a pipeline would repeatedly fire if its target slot was already full, causing infinite roots.
+- Why: Pipeline requests were ignoring `n.firedSlots`, causing Step 8 to fallback and fill every empty slot on the node.
+- Did: Refactored the hardcoded `createCreepingVineGenome` to use a 7-pipeline structure (Root -> Leaf -> Branch -> Climb/Leaves/Seed).
+- Why: The user requested the seed to grow a root and leaf first, and only sprout a stem once resources are adequate.
 
 ## [2026-08-17 21:46]
 - Did: Updated Node Inspector to display spent slots with `🔒 Spent` badge and presented the full Creeping Tendril Vine genome.
@@ -121,3 +161,30 @@ Cellular, biophysical ecosystem simulator modeling plants and cellular organisms
 ## [2026-08-18 23:07]
 - Did: Finalized architectural design for the "Generic Pipeline Pool" (Bitflag / SoA) engine refactor, updated action_plan.md, and created implementation_plan.md.
 - Why: Comply with user directive to pivot away from brittle AST rules toward high-performance, evo-devo style continuous pipeline genetics, and push changes to a new git branch.
+
+## [2026-08-18 23:25]
+- Did: Established that moving to flat SoA (Structure of Arrays) guarantees massive CPU JIT performance gains (monomorphism, cache locality, zero GC).
+- Why: User requested clarification on performance gains and GPU feasibility (Math is GPU-friendly, dynamic growth memory is not).
+
+## [2026-08-18 23:35]
+- Did: Clarified design distinction between Universal Physical Laws (e.g., Photosynthesis, Water Absorption) and Genetic Developmental Actions (Growth, Detachment, Storage).
+- Why: Ensure the genetic engine only dictates "Evo-Devo" tissue construction, while physics universally govern metabolism based on resulting traits.
+
+## [2026-08-18 23:45]
+- Did: Defined mathematical mutation operations: Continuous Drift (Threshold, Target, TraitBias), Gene Duplication (copying arrays), and Pseudogenization (flipping bitflags off).
+- Why: Define how open-ended evolution will operate smoothly on raw numbers without breaking the engine.
+
+## [2026-08-18 23:49]
+- Did: Confirmed that "OR" logic emerges natively by activating multiple parallel pipelines targeting the same action, keeping pipelines restricted to a strict 2-condition AND gate.
+- Why: Avoid branching logic (`if/else`) inside the Uber-Function and force evolutionary robustness.
+## [2026-08-19 00:18]
+- Did: Discarded fixed Tissue Gates in favor of a Continuous Epigenetic Filter (`epiTrait`, `epiThreshold`), mapped 8 internal signals and ENV inputs, and translated Creeping Tendril Vine AST to Bitflag.
+- Why: Comply with user directive to retain continuous, open-ended biological traits without hardcoded boundaries while proving the Bitflag model's logic completeness.
+
+## [2026-08-19 00:38]
+- Did: Finalized engine boundaries: added `globalParams` (Lifespan, Conductivity, Metabolism) to enforce species-wide constraints, mandated `[0.0, 1.0]` normalization for all sensors, established metabolic sugar penalties for high conductivity, and separated UI rewrite into Phase 2.
+- Why: Comply with user directives to ensure physical properties respect biological tradeoffs, protect the mutation engine from scaling errors, and mitigate UI-related risks during physics integration.
+
+## [2026-08-19 00:39]
+- Did: Entered Execution Phase. Began rewriting `genome.js` to replace the AST rule compiler with the SoA `GenomeData` struct and Enums.
+- Why: User gave final approval to begin Phase 1 backend implementation.

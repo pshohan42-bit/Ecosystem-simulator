@@ -1,517 +1,235 @@
 // genome.js
 // ─────────────────────────────────────────────────────────────────────────────
-// The Genome class holds species-level physical and resource parameters, and is
-// the host of the Rule Compiler. Genomes contain standard parameters such as
-// growth rates, connector capacities, metabolic multipliers, and raw JSON rules.
-// During initialization, these JSON rules are compiled into native JavaScript 
-// functions for execution speed.
+// Genome holds the flat Structure of Arrays (SoA) for the Bitflag rule engine.
+// All strings and dynamic AST rules have been replaced by ultra-fast typed arrays.
 // ─────────────────────────────────────────────────────────────────────────────
 
-class Genome {
-    constructor(speciesId = "seed1", speciesConstants = {}, instructionRules = null) {
-        this.speciesId = speciesId || "seed1";
+// SENSORS (What the plant can "feel")
+// The 8 Signal Gradients:
+const SENSOR_SIG_PHOTO   = 0;
+const SENSOR_SIG_BRANCH  = 1;
+const SENSOR_SIG_DEFENSE = 2;
+const SENSOR_SIG_STORAGE = 3;
+const SENSOR_SIG_ROOT    = 4;
+const SENSOR_SIG_SEED    = 5;
+const SENSOR_SIG_SENSING = 6;
+const SENSOR_SIG_MOTILE  = 7;
 
-        // === BIOPHYSICAL CONSTANTS & PHYSIOLOGY ===
-        this.sizeMaturityThreshold = 0.95;
-        this.hydraulicConductivity = 1.0;
-        this.sugarConductivity = 0.6;
-        this.transpirationRate = 0.003;
-        this.canalizationRate = 0.03;
-        this.connectorDecayRate = 0.0008;
-        this.deathStressThreshold = 1.0;
-        this.maxAge = 25000; // Balanced lifespan range (mutable in genome)
-        this.decompositionRate = 0.005;
+// Internal / Physical State:
+const SENSOR_SUGAR       = 8;  // Internal sugar ratio
+const SENSOR_WATER       = 9;  // Internal water ratio
+const SENSOR_AGE         = 10; // Node age in ticks (normalized)
+const SENSOR_SIZE        = 11; // Node physical size ratio
+const SENSOR_STRESS      = 12; // Physical crowding/stress
+const SENSOR_IS_ATTACHED = 13; // 1 if attached to parent, 0 if free seed
+
+// Environmental Sensors (Read directly from the background grid)
+const SENSOR_ENV_LIGHT    = 14; 
+const SENSOR_ENV_WATER    = 15;
+const SENSOR_ENV_NUTRIENT = 16;
+
+const SENSOR_ALWAYS      = 17; // Dummy sensor that always returns 1.0 (for unconditional pipelines)
+
+// OPERATORS
+const OP_LESS_THAN    = 0;
+const OP_GREATER_THAN = 1;
+
+// ACTIONS (Developmental Decisions)
+const ACT_GROW   = 0; // Grow a new meristem bud
+const ACT_DETACH = 1; // Sever connection to parent
+const ACT_STORE  = 2; // Dump energy into storage (no new growth)
+const ACT_DIE    = 3; // Apoptosis (programmed cell death)
+const ACT_ADJUST_PROPERTY = 4; // Adjust local node properties (e.g. sizeCap)
+
+class Genome {
+    constructor(speciesId = "seed1") {
+        this.speciesId = speciesId;
+
+        // --- GLOBAL PHENOTYPE ---
+        this.globalTraitWeights = new Float32Array([0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125]); 
+        this.color = [100, 200, 100]; 
+
+        // --- GLOBAL GENETIC REGULATORS ---
+        this.globalParams = new Float32Array(8);
+        this.globalParams[0] = 28000;  // maxAge
+        this.globalParams[1] = 0.95;   // sizeMaturityThreshold
+        this.globalParams[2] = 1.3;    // hydraulicConductivity
+        this.globalParams[3] = 0.7;    // sugarConductivity
+        this.globalParams[4] = 0.0035; // transpirationRate
+        this.globalParams[5] = 0.03;   // canalizationRate
+        this.globalParams[6] = 0.0008; // connectorDecayRate
+        this.globalParams[7] = 1.0;    // metabolicRate
+
+        // Other generic params used in the engine (for compatibility)
         this.growthRate = 0.0005;
         this.growthSugarCost = 0.5;
         this.growthWaterCost = 0.5;
         this.baseRespirationRate = 0.002;
-        this.signalEmissionRate = [1.0, 1.0, 1.0, 1.0, 1.0, 1.2, 1.2, 1.0];
-        this.signalDecayRate = [0.015, 0.015, 0.015, 0.015, 0.010, 0.012, 0.012, 0.015];
-        this.signalRange = [250, 250, 250, 250, 300, 280, 300, 250];
-        this.slotFiringOrder = [0, 2, 1, 5, 4];
-        this.startingChildAllocation = [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125];
+        this.deathStressThreshold = 0.85;
+        this.decompositionRate = 0.005;
+        this.signalEmissionRate = [1, 1.2, 1, 1, 1, 1.2, 1.2, 1];
+        this.signalDecayRate = [0.015, 0.01, 0.015, 0.015, 0.015, 0.012, 0.012, 0.015];
+        this.signalRange = [250, 300, 250, 250, 250, 280, 280, 250];
+        this.slotFiringOrder = [2, 4, 3, 1, 5, 0];
+        
+        // --- 16 GENERIC PIPELINES ---
+        this.activeFlags = 0; // 32-bit integer (Bits 0-15 turn pipelines ON/OFF)
+        
+        // EPIGENETICS (Continuous Tissue Filtering)
+        this.epiTrait = new Uint8Array(16);       // Which of the 8 traits to check (0 to 7)
+        this.epiThreshold = new Float32Array(16); // Minimum required trait value (e.g. 0.4)
 
-        this.speciesConstants = {};
-        if (speciesConstants && typeof speciesConstants === 'object') {
-            Object.assign(this, speciesConstants);
-            this.speciesConstants = JSON.parse(JSON.stringify(speciesConstants));
-        }
+        // CONDITION 1
+        this.sensor1 = new Uint8Array(16);   
+        this.operator1 = new Uint8Array(16); 
+        this.threshold1 = new Float32Array(16);
+        
+        // CONDITION 2
+        this.sensor2 = new Uint8Array(16);
+        this.operator2 = new Uint8Array(16);
+        this.threshold2 = new Float32Array(16);
 
-        // === SIGNAL CHANNEL LOOKUP MAP ===
-        this.signalMap = {
-            'photo': 0, 'leaf': 0, 'light': 0, 'light_response': 0,
-            'branch': 1, 'stem': 1, 'wood': 1, 'vascular': 1, 'transport': 1,
-            'motile': 2, 'mobility': 2,
-            'defense': 3, 'armor': 3,
-            'storage': 4, 'bulb': 4,
-            'root': 5, 'ground': 5, 'fluid': 5, 'fluid_absorption': 5,
-            'seed': 6, 'fruit': 6, 'reproduction': 6, 'structure': 6,
-            'sensing': 7, 'sensor': 7, 'hormones': 7
-        };
-
-        this.instructionRules = [];
-        this.compiledRules = [];
-
-        if (instructionRules && Array.isArray(instructionRules) && instructionRules.length > 0) {
-            this.compileRules(instructionRules);
-        } else {
-            this.generateDefaultSeedRules();
-            this.compileRules();
-        }
+        // ACTION
+        this.actionType = new Uint8Array(16); 
+        this.targetSlot = new Uint8Array(16); 
+        this.traitBias = new Float32Array(16 * 8); // 8 traits per pipeline
     }
 
-    /**
-     * Creates an exact deep clone of this Genome instance.
-     */
     clone() {
-        return new Genome(this.speciesId, this.speciesConstants, this.instructionRules);
+        let copy = new Genome(this.speciesId);
+        copy.globalTraitWeights.set(this.globalTraitWeights);
+        copy.color = [...this.color];
+        copy.globalParams.set(this.globalParams);
+        
+        // Copy generic params
+        copy.growthRate = this.growthRate;
+        copy.growthSugarCost = this.growthSugarCost;
+        copy.growthWaterCost = this.growthWaterCost;
+        copy.baseRespirationRate = this.baseRespirationRate;
+        copy.deathStressThreshold = this.deathStressThreshold;
+        copy.decompositionRate = this.decompositionRate;
+        copy.signalEmissionRate = [...this.signalEmissionRate];
+        copy.signalDecayRate = [...this.signalDecayRate];
+        copy.signalRange = [...this.signalRange];
+        copy.slotFiringOrder = [...this.slotFiringOrder];
+
+        // Copy arrays
+        copy.activeFlags = this.activeFlags;
+        copy.epiTrait.set(this.epiTrait);
+        copy.epiThreshold.set(this.epiThreshold);
+        copy.sensor1.set(this.sensor1);
+        copy.operator1.set(this.operator1);
+        copy.threshold1.set(this.threshold1);
+        copy.sensor2.set(this.sensor2);
+        copy.operator2.set(this.operator2);
+        copy.threshold2.set(this.threshold2);
+        copy.actionType.set(this.actionType);
+        copy.targetSlot.set(this.targetSlot);
+        copy.traitBias.set(this.traitBias);
+        
+        return copy;
     }
+}
 
-    /**
-     * Resolves a signal channel name or integer to a 0..7 index.
-     */
-    parseSignalChannel(key) {
-        if (typeof key === 'number') return key;
-        let num = parseInt(key);
-        if (!isNaN(num)) return num;
-        let lower = (key || '').toString().toLowerCase();
-        return (this.signalMap && this.signalMap[lower] !== undefined) ? this.signalMap[lower] : 0;
-    }
+// ─────────────────────────────────────────────────────────────────────────────
+// HARDCODED TRANSLATION SEEDS (For Phase 1 Engine Testing)
+// ─────────────────────────────────────────────────────────────────────────────
 
-    /**
-     * Strictly validates and sanitizes a raw rule object against the AST schema.
-     * Guarantees that any malformed or mutated rule is repaired into a valid executable structure.
-     * @param {Object} rule 
-     * @returns {Object} A clean, validated rule object.
-     */
-    validateRule(rule) {
-        if (!rule || typeof rule !== 'object') return null;
-        let validRule = { conditions: [], actions: [] };
+function createCreepingVineGenome() {
+    let g = new Genome("creeping_vine");
+    
+    // Enable Pipelines 0 through 6 (7 pipelines total)
+    g.activeFlags = 0b0000000001111111;
+    
+    // PIPELINE 0: Detach if Seed and Mature
+    g.epiTrait[0] = 6; // Seed Trait
+    g.epiThreshold[0] = 0.4;
+    g.sensor1[0] = SENSOR_IS_ATTACHED;
+    g.operator1[0] = OP_GREATER_THAN;
+    g.threshold1[0] = 0.0;
+    g.sensor2[0] = SENSOR_SIZE;
+    g.operator2[0] = OP_GREATER_THAN;
+    g.threshold2[0] = 0.8;
+    g.actionType[0] = ACT_DETACH;
 
-        // Validate conditions
-        if (Array.isArray(rule.conditions)) {
-            for (let cond of rule.conditions) {
-                if (!cond || typeof cond !== 'object') continue;
-                let op = (cond.op === 'LT' || cond.op === 'EQ') ? cond.op : 'GT';
-                let type = (cond.type === 'SIGNAL' || cond.type === 'ENV') ? cond.type : 'VAR';
-                let left = cond.left || 'sugarRatio';
-                let right = typeof cond.right === 'number' ? cond.right : (typeof cond.right === 'object' ? cond.right : 0.5);
-                validRule.conditions.push({ op, type, left, right });
-            }
-        }
-        if (validRule.conditions.length === 0) {
-            validRule.conditions.push({ op: 'GT', type: 'VAR', left: 'sugarRatio', right: 0.5 });
-        }
+    // PIPELINE 1: Seed Germinates Root (Slot 1 - Down)
+    g.epiTrait[1] = 6;
+    g.epiThreshold[1] = 0.4;
+    g.sensor1[1] = SENSOR_IS_ATTACHED;
+    g.operator1[1] = OP_LESS_THAN;
+    g.threshold1[1] = 1.0;
+    g.sensor2[1] = SENSOR_SIG_ROOT;
+    g.operator2[1] = OP_LESS_THAN;
+    g.threshold2[1] = 0.5;
+    g.actionType[1] = ACT_GROW;
+    g.targetSlot[1] = 1; 
+    g.traitBias.set([0, 0, 0, 0, 0, 1.0, 0, 0], 1 * 8); // 100% Root
 
-        // Validate actions
-        if (Array.isArray(rule.actions)) {
-            for (let act of rule.actions) {
-                if (!act || typeof act !== 'object') continue;
-                if (act.type === 'GROW_MERISTEM') {
-                    let slot = (typeof act.slot === 'number') ? ((act.slot % 6 + 6) % 6) : 0;
-                    let bias = (Array.isArray(act.bias) && act.bias.length === 8)
-                        ? [...act.bias]
-                        : [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125];
-                    let sum = bias.reduce((a, b) => a + (isNaN(b) ? 0 : Math.max(0, b)), 0);
-                    if (sum > 0.0001) bias = bias.map(v => Number((Math.max(0, isNaN(v) ? 0 : v) / sum).toFixed(4)));
-                    else bias = [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125];
-                    validRule.actions.push({ type: 'GROW_MERISTEM', slot, bias });
-                } else if (act.type === 'DETACH') {
-                    validRule.actions.push({ type: 'DETACH' });
-                } else if (act.type === 'DIE') {
-                    validRule.actions.push({ type: 'DIE' });
-                } else if (act.type === 'ADJUST_PROPERTY') {
-                    validRule.actions.push({
-                        type: 'ADJUST_PROPERTY',
-                        prop: act.prop || 'sizeCap',
-                        amount: typeof act.amount === 'number' ? act.amount : 0.1
-                    });
-                }
-            }
-        }
-        if (validRule.actions.length === 0) {
-            validRule.actions.push({
-                type: 'GROW_MERISTEM',
-                slot: 0,
-                bias: [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125]
-            });
-        }
-        return validRule;
-    }
+    // PIPELINE 2: Seed Germinates Cotyledon Leaf (Slot 2 - Left)
+    g.epiTrait[2] = 6;
+    g.epiThreshold[2] = 0.4;
+    g.sensor1[2] = SENSOR_IS_ATTACHED;
+    g.operator1[2] = OP_LESS_THAN;
+    g.threshold1[2] = 1.0;
+    g.sensor2[2] = SENSOR_SIG_PHOTO;
+    g.operator2[2] = OP_LESS_THAN;
+    g.threshold2[2] = 0.05;
+    g.actionType[2] = ACT_GROW;
+    g.targetSlot[2] = 2; 
+    // Resilient Leaf: 80% Photo, 10% Vascular (to pull water), 10% Storage (to survive droughts)
+    g.traitBias.set([0.8, 0.1, 0, 0, 0.1, 0, 0, 0], 2 * 8); 
 
-    /**
-     * Spawns default rules.
-     */
-    generateDefaultSeedRules() {
-        this.instructionRules = [
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
-                    { op: "EQ", type: "VAR", left: "isAttached", right: 1 },
-                    { op: "GT", type: "VAR", left: "sizeRatio", right: 0.65 },
-                    { op: "GT", type: "VAR", left: "sugarRatio", right: 0.33 },
-                    { op: "GT", type: "VAR", left: "waterRatio", right: 0.33 }
-                ],
-                actions: [{ type: "DETACH" }]
-            },
-            {
-                conditions: [
-                    { op: "GT", type: "VAR", left: "traitSeed", right: 0.40 },
-                    { op: "EQ", type: "VAR", left: "isAttached", right: 0 },
-                    { op: "LT", type: "SIGNAL", left: "root", right: 0.10 }
-                ],
-                actions: [{ type: "GROW_MERISTEM", slot: 2, bias: [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] }]
-            }
-        ];
-    }
+    // PIPELINE 3: Seed Grows Stem/Branch (Slot 3 - Up) if resources adequate
+    g.epiTrait[3] = 6;
+    g.epiThreshold[3] = 0.4;
+    g.sensor1[3] = SENSOR_IS_ATTACHED;
+    g.operator1[3] = OP_LESS_THAN;
+    g.threshold1[3] = 1.0; // MUST be detached to grow a stem!
+    g.sensor2[3] = SENSOR_SUGAR;
+    g.operator2[3] = OP_GREATER_THAN;
+    g.threshold2[3] = 0.6; // Requires adequate sugar built up by the cotyledon
+    g.actionType[3] = ACT_GROW;
+    g.targetSlot[3] = 3; 
+    g.traitBias.set([0.1, 0.7, 0, 0, 0.1, 0, 0.1, 0], 3 * 8); // 70% Branch
 
-    /**
-     * Iterates over raw instruction rules, validates them, and converts them into
-     * optimized, fail-safe JavaScript arrow functions.
-     */
-    compileRules(rules) {
-        let rawList = (rules && Array.isArray(rules)) ? rules : this.instructionRules;
-        this.instructionRules = [];
-        this.compiledRules = [];
+    // PIPELINE 4: Branch Lateral Leaves (Slot 2 or 4)
+    g.epiTrait[4] = 1; // Branch Trait
+    g.epiThreshold[4] = 0.4;
+    g.sensor1[4] = SENSOR_SIG_PHOTO;
+    g.operator1[4] = OP_LESS_THAN;
+    g.threshold1[4] = 0.8;
+    g.sensor2[4] = SENSOR_SUGAR;
+    g.operator2[4] = OP_GREATER_THAN;
+    g.threshold2[4] = 0.25;
+    g.actionType[4] = ACT_GROW;
+    g.targetSlot[4] = 4; // Right lateral
+    g.traitBias.set([0.8, 0.1, 0, 0, 0.1, 0, 0, 0], 4 * 8); // Resilient Leaf
 
-        for (let ruleData of rawList) {
-            let sanitized = this.validateRule(ruleData);
-            if (!sanitized) continue;
-            this.instructionRules.push(sanitized);
+    // PIPELINE 5: Branch Reproduction (Seed) [PRIORITIZED BEFORE CLIMBING]
+    g.epiTrait[5] = 1;
+    g.epiThreshold[5] = 0.4;
+    g.sensor1[5] = SENSOR_AGE;
+    g.operator1[5] = OP_GREATER_THAN;
+    g.threshold1[5] = 0.4; // Normalized age > 40%
+    g.sensor2[5] = SENSOR_SUGAR;
+    g.operator2[5] = OP_GREATER_THAN;
+    g.threshold2[5] = 0.6; // Requires high sugar to seed
+    g.actionType[5] = ACT_GROW;
+    g.targetSlot[5] = 2; // Left lateral for heavy seeds
+    g.traitBias.set([0.1, 0.08, 0, 0, 0.22, 0.1, 0.5, 0], 5 * 8); // Seed bias
 
-            let condFuncs = sanitized.conditions.map(c => this.compileCondition(c));
-            let actFuncs = sanitized.actions.map(a => this.compileAction(a));
+    // PIPELINE 6: Branch Extension (Climbing Up)
+    g.epiTrait[6] = 1;
+    g.epiThreshold[6] = 0.4;
+    g.sensor1[6] = SENSOR_SIG_BRANCH;
+    g.operator1[6] = OP_LESS_THAN;
+    g.threshold1[6] = 0.9;
+    g.sensor2[6] = SENSOR_SUGAR;
+    g.operator2[6] = OP_GREATER_THAN;
+    g.threshold2[6] = 0.7; // MASSIVELY increased so the vine only climbs when it is wealthy
+    g.actionType[6] = ACT_GROW;
+    g.targetSlot[6] = 3; // Straight Up
+    g.traitBias.set([0.1, 0.7, 0, 0, 0.1, 0, 0.1, 0], 6 * 8); // Branch bias
 
-            this.compiledRules.push({
-                check: (node) => {
-                    try {
-                        for (let i = 0; i < condFuncs.length; i++) {
-                            if (!condFuncs[i](node)) return false;
-                        }
-                        return true;
-                    } catch (e) {
-                        return false;
-                    }
-                },
-                execute: (node) => {
-                    try {
-                        let anySuccess = false;
-                        for (let i = 0; i < actFuncs.length; i++) {
-                            let res = actFuncs[i](node);
-                            if (res) anySuccess = true;
-                        }
-                        return anySuccess;
-                    } catch (e) {
-                        // Fail-safe wrapper prevents crashes
-                        return false;
-                    }
-                }
-            });
-        }
-    }
-
-    /**
-     * Formats human-readable summary of actions in a rule.
-     */
-    describeActions(actions, node = null) {
-        if (!actions || !Array.isArray(actions) || actions.length === 0) return "No Action";
-        let traitNames = ['Photo', 'Branch', 'Motile', 'Defense', 'Storage', 'Root', 'Seed', 'Sensing'];
-        return actions.map(act => {
-            if (act.type === 'GROW_MERISTEM') {
-                let slotText = act.slot !== undefined ? `Slot #${act.slot}` : 'Best Slot';
-                let fallbackNotice = '';
-                if (node && act.slot !== undefined) {
-                    let totalSlots = (typeof node.getMeristemSlots === 'function') ? node.getMeristemSlots() : 6;
-                    let targetIsInvalid = act.slot >= totalSlots || act.slot === node.parentSlotIndex || (node.occupiedSlots && node.occupiedSlots[act.slot]) || (node.firedSlots && node.firedSlots[act.slot]);
-                    if (targetIsInvalid) {
-                        let order = (node.genome && Array.isArray(node.genome.slotFiringOrder)) ? node.genome.slotFiringOrder : [0, 1, 5, 2, 4, 3];
-                        let slotsToCheck = [];
-                        for (let s of order) { if (s >= 0 && s < totalSlots && !slotsToCheck.includes(s)) slotsToCheck.push(s); }
-                        for (let s = 0; s < totalSlots; s++) { if (!slotsToCheck.includes(s)) slotsToCheck.push(s); }
-                        let fallbackSlot = slotsToCheck.find(s => s !== node.parentSlotIndex && (!node.occupiedSlots || !node.occupiedSlots[s]) && (!node.firedSlots || !node.firedSlots[s]));
-                        if (fallbackSlot !== undefined) {
-                            fallbackNotice = ` (➔ Fallback to Slot #${fallbackSlot})`;
-                        } else {
-                            fallbackNotice = ' (🔒 All Slots Spent)';
-                        }
-                    }
-                }
-                let domTrait = '';
-                if (Array.isArray(act.bias)) {
-                    let maxIdx = 0, maxV = -1;
-                    act.bias.forEach((v, i) => { if (v > maxV) { maxV = v; maxIdx = i; } });
-                    if (maxV > 0.3) domTrait = ` (${traitNames[maxIdx]} Bias)`;
-                }
-                return `🌱 Grow Bud at ${slotText}${domTrait}${fallbackNotice}`;
-            }
-            if (act.type === 'DETACH') return `⚡ Detach from Parent (Dispersal)`;
-            if (act.type === 'DIE') return `💀 Trigger Cellular Death (Apoptosis)`;
-            if (act.type === 'ADJUST_PROPERTY') return `🔧 Adjust ${act.prop} by ${act.amount > 0 ? '+' : ''}${act.amount}`;
-            return act.type;
-        }).join(', ');
-    }
-
-    /**
-     * Evaluates a rule against a node and returns a detailed audit trace object
-     * with human-readable condition breakdowns, live values, and pass/fail states.
-     * @param {number} ruleIndex
-     * @param {Node} node
-     * @returns {Object} { ruleIndex, passed, conditions: [...], actionDescription }
-     */
-    evaluateRuleWithTrace(ruleIndex, node) {
-        if (!this.instructionRules || !this.instructionRules[ruleIndex] || !node) return null;
-        let rule = this.instructionRules[ruleIndex];
-        let condTraces = [];
-        let allPassed = true;
-
-        for (let cond of (rule.conditions || [])) {
-            let leftLabel = cond.left || 'unknown';
-            let leftVal = 0;
-            if (cond.type === 'VAR') {
-                let v = node[cond.left];
-                leftVal = typeof v === 'number' ? v : (v !== undefined ? Number(v) || 0 : 0);
-            } else if (cond.type === 'ENV') {
-                if (cond.left === 'light' && typeof getLightAt === 'function') {
-                    leftVal = getLightAt(node.x, node.y);
-                } else if ((cond.left === 'water' || cond.left === 'moisture') && typeof getWaterAt === 'function') {
-                    leftVal = getWaterAt(node.x, node.y);
-                } else if (cond.left === 'nutrients' && typeof getNutrientsAt === 'function') {
-                    leftVal = getNutrientsAt(node.x, node.y);
-                }
-            } else if (cond.type === 'SIGNAL') {
-                let ch = this.parseSignalChannel(cond.left);
-                leftVal = (node.receivedSignals && typeof node.receivedSignals[ch] === 'number') ? node.receivedSignals[ch] : 0;
-                leftLabel = `signal[${cond.left}]`;
-            }
-
-            let rightVal = 0;
-            let rightLabel = typeof cond.right === 'number' ? cond.right.toString() : '';
-            if (typeof cond.right === 'number') {
-                rightVal = cond.right;
-            } else if (cond.right && typeof cond.right === 'object') {
-                if (cond.right.type === 'VAR') {
-                    rightVal = node[cond.right.left] || 0;
-                    rightLabel = cond.right.left;
-                } else if (cond.right.type === 'SIGNAL') {
-                    let ch = this.parseSignalChannel(cond.right.left);
-                    rightVal = (node.receivedSignals && typeof node.receivedSignals[ch] === 'number') ? node.receivedSignals[ch] : 0;
-                    rightLabel = `signal[${cond.right.left}]`;
-                } else if (cond.right.type === 'ENV') {
-                    if (cond.right.left === 'light' && typeof getLightAt === 'function') {
-                        rightVal = getLightAt(node.x, node.y);
-                    } else if ((cond.right.left === 'water' || cond.right.left === 'moisture') && typeof getWaterAt === 'function') {
-                        rightVal = getWaterAt(node.x, node.y);
-                    } else if (cond.right.left === 'nutrients' && typeof getNutrientsAt === 'function') {
-                        rightVal = getNutrientsAt(node.x, node.y);
-                    }
-                    rightLabel = cond.right.left || 'env';
-                }
-            }
-
-            let opSymbol = '>';
-            let condPassed = false;
-            if (cond.op === 'GT') {
-                opSymbol = '>';
-                condPassed = leftVal > rightVal;
-            } else if (cond.op === 'LT') {
-                opSymbol = '<';
-                condPassed = leftVal < rightVal;
-            } else if (cond.op === 'EQ') {
-                opSymbol = '==';
-                condPassed = leftVal === rightVal;
-            }
-
-            if (!condPassed) allPassed = false;
-
-            condTraces.push({
-                type: cond.type,
-                leftKey: cond.left,
-                leftLabel: leftLabel,
-                leftVal: leftVal,
-                op: cond.op,
-                opSymbol: opSymbol,
-                rightVal: rightVal,
-                rightLabel: rightLabel,
-                passed: condPassed,
-                text: `${leftLabel} (${typeof leftVal === 'number' ? leftVal.toFixed(2) : leftVal}) ${opSymbol} ${typeof rightVal === 'number' ? rightVal.toFixed(2) : rightVal}`
-            });
-        }
-
-        let actionDesc = this.describeActions(rule.actions, node);
-
-        return {
-            ruleIndex: ruleIndex,
-            passed: allPassed,
-            conditions: condTraces,
-            actions: rule.actions,
-            actionDescription: actionDesc
-        };
-    }
-
-    /**
-     * Recursively compiles a single condition JSON object.
-     * Wrapped with defensive fail-safes.
-     */
-    compileCondition(cond) {
-        if (!cond || typeof cond !== 'object') return () => false;
-
-        // === NESTED LOGICAL OPERATORS ===
-        if (cond.type === "AND" && Array.isArray(cond.conditions)) {
-            let funcs = cond.conditions.map(c => this.compileCondition(c));
-            return (n) => {
-                for (let i = 0; i < funcs.length; i++) {
-                    if (!funcs[i](n)) return false;
-                }
-                return true;
-            };
-        }
-        if (cond.type === "OR" && Array.isArray(cond.conditions)) {
-            let funcs = cond.conditions.map(c => this.compileCondition(c));
-            return (n) => {
-                for (let i = 0; i < funcs.length; i++) {
-                    if (funcs[i](n)) return true;
-                }
-                return false;
-            };
-        }
-
-        // === VALUE RESOLVER (LEFT SIDE) ===
-        let getLeft = (node) => {
-            if (!node) return 0;
-            if (cond.type === "VAR") {
-                let v = node[cond.left];
-                return typeof v === 'number' ? v : (v !== undefined ? Number(v) || 0 : 0);
-            }
-            if (cond.type === "ENV") {
-                if (cond.left === "light" && typeof getLightAt === 'function') return getLightAt(node.x, node.y);
-                if ((cond.left === "water" || cond.left === "moisture") && typeof getWaterAt === 'function') return getWaterAt(node.x, node.y);
-                if (cond.left === "nutrients" && typeof getNutrientsAt === 'function') return getNutrientsAt(node.x, node.y);
-                return 0;
-            }
-            if (cond.type === "SIGNAL") {
-                let ch = this.parseSignalChannel(cond.left);
-                return (node.receivedSignals && typeof node.receivedSignals[ch] === 'number') ? node.receivedSignals[ch] : 0;
-            }
-            return 0;
-        };
-
-        // === VALUE RESOLVER (RIGHT SIDE) ===
-        let getRight = (node) => {
-            if (typeof cond.right === 'number') return cond.right;
-            if (cond.right && typeof cond.right === 'object') {
-                if (cond.right.type === "VAR" && node) return node[cond.right.left] || 0;
-                if (cond.right.type === "SIGNAL" && node) {
-                    let ch = this.parseSignalChannel(cond.right.left);
-                    return (node.receivedSignals && typeof node.receivedSignals[ch] === 'number') ? node.receivedSignals[ch] : 0;
-                }
-                if (cond.right.type === "ENV" && node) {
-                    if (cond.right.left === "light" && typeof getLightAt === 'function') return getLightAt(node.x, node.y);
-                    if ((cond.right.left === "water" || cond.right.left === "moisture") && typeof getWaterAt === 'function') return getWaterAt(node.x, node.y);
-                    if (cond.right.left === "nutrients" && typeof getNutrientsAt === 'function') return getNutrientsAt(node.x, node.y);
-                    return 0;
-                }
-            }
-            return 0;
-        };
-
-        // === LOGICAL OPERATORS ===
-        if (cond.op === "GT") return (n) => getLeft(n) > getRight(n);
-        if (cond.op === "LT") return (n) => getLeft(n) < getRight(n);
-        if (cond.op === "EQ") return (n) => getLeft(n) === getRight(n);
-
-        return (n) => false;
-    }
-
-    /**
-     * Compiles an action JSON object into a safe execution closure.
-     */
-    compileAction(act) {
-        if (!act || typeof act !== 'object') return () => false;
-
-        // === DIE ===
-        if (act.type === "DIE") {
-            return (n) => {
-                if (!n || !n.alive) return false;
-                n.alive = false;
-                return true;
-            };
-        }
-
-        // === DETACH ===
-        if (act.type === "DETACH") {
-            return (n) => {
-                if (!n || n.isDetached || !n.parentNode) return false;
-                if (typeof detachNode === 'function') {
-                    detachNode(n, true);
-                } else if (n.parentNode) {
-                    let p = n.parentNode;
-                    let idx = p.childNodes.indexOf(n);
-                    if (idx >= 0) p.childNodes.splice(idx, 1);
-                    n.parentNode = null;
-                    n.isDetached = false;
-                    if (n.connector) n.connector.thickness = 0;
-                }
-                return true;
-            };
-        }
-
-        // === GROW MERISTEM ===
-        if (act.type === "GROW_MERISTEM") {
-            return (n) => {
-                if (!n) return false;
-                let targetSlot = (act.slot !== undefined) ? act.slot : null;
-
-                let totalSlots = (typeof n.getMeristemSlots === 'function') ? n.getMeristemSlots() : 6;
-                let order = (n.genome && Array.isArray(n.genome.slotFiringOrder)) ? n.genome.slotFiringOrder : [0, 1, 5, 2, 4, 3];
-
-                // Build candidate slot list covering ALL valid radial slots 0..totalSlots-1
-                let slotsToCheck = [];
-                if (targetSlot !== null && targetSlot !== undefined && targetSlot >= 0 && targetSlot < totalSlots) {
-                    slotsToCheck.push(targetSlot);
-                }
-                for (let s of order) {
-                    if (s >= 0 && s < totalSlots && !slotsToCheck.includes(s)) {
-                        slotsToCheck.push(s);
-                    }
-                }
-                for (let s = 0; s < totalSlots; s++) {
-                    if (!slotsToCheck.includes(s)) {
-                        slotsToCheck.push(s);
-                    }
-                }
-
-                let chosenSlot = null;
-                for (let s of slotsToCheck) {
-                    if (s >= 0 && s < totalSlots && s !== n.parentSlotIndex && (!n.occupiedSlots || !n.occupiedSlots[s]) && (!n.firedSlots || !n.firedSlots[s])) {
-                        chosenSlot = s;
-                        break;
-                    }
-                }
-
-                // If all candidate slots on this node are spent or occupied, abort without claiming growth
-                if (chosenSlot === null) return false;
-
-                n.wantsToGrow = true;
-                n.growBias = act.bias;
-                n.growTargetSlot = chosenSlot;
-                return true;
-            };
-        }
-
-        // === ADJUST PROPERTY ===
-        if (act.type === "ADJUST_PROPERTY") {
-            return (n) => {
-                if (!n) return false;
-                let cost = 1.0;
-                if (n.sugar >= cost) {
-                    n.sugar -= cost;
-                    n[act.prop + "Mod"] = (n[act.prop + "Mod"] || 0) + (act.amount || 0);
-                    return true;
-                }
-                return false;
-            };
-        }
-
-        return (n) => false;
-    }
+    return g;
 }
