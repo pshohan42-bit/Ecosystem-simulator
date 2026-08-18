@@ -1,0 +1,499 @@
+[Music] Hello, I'm Peter Whitten. Today I'm
+presenting my project emote. First, I just want to say thanks to Reker Center for hosting this and thanks to everyone
+for coming out. I really appreciate the enthusiasm and the turnout for this talk. There's a lot of amazing people in the audience here tonight. So, I'm
+really looking forward to chatting with you all. So, you may have noticed the slide is actually running inside the moat simulation. So, it's going to
+expire as the virtual creatures start to eat it up. Actually, in the first version of this slide that I made, I
+created the bottom text with way too much density, creating a huge amount of pressure that when I started the simulation caused it to just explode
+like this.
+So the things I want to cover in this talk is first what is moat? Second why
+am I building moat? Then how does moat work? And finally I
+want to talk about the future vision of the project. So what is moat? Moat is an interactive
+ecosystem simulation that integrates elements from both games and research to create a sandbox for computational
+biology, machine learning, and physics. It uses a custom GPU based physics engine to model the interactions of many
+simple behaviors at a massive scale, producing a wide range of emergent phenomena. Okay, so that was a lot of
+words. We'll revisit this later. To start, let's just look at some pretty pictures.
+Right now, you're watching a virtual ecosystem simulated in real time.
+There's a lot going on here. For example, there are plants which during the daytime do photosynthesis, which
+means that they convert sunlight into stored energy while consuming CO2 and releasing oxygen.
+Um, there are herbivores, which are the little blue guys here, which eat the plants and respirate, so they consume
+oxygen and release CO2. Um, and there's carnivores, which chase after the the
+herbivores, um, and eat them, and they also respirate. They have a longer tail that stores extra energy.
+Um, there's also fungus, which uh passively eats leftover things that the
+herbivores and carnivores haven't gotten to. Um, there's also some of these
+inorganic kind of work in progress structures which act as substrates for the organisms to grow in and on. Um and
+they can create microhabitats as well by creating a form of partial isolation
+where um you sort of get a different environment in some little subbiome of
+the greater world there. Uh we can visualize the distribution of here this
+is the gases. So this is showing um oxygen and CO2 how it's distributed over
+the environment. we have basically uh green regions are
+rich in oxygen and the blue regions are rich in CO2. So it sort of naturally
+makes sense that there's excess oxygen where there's plants and excess CO2 where there's animals or decomposers. Um
+and the way that these navigate the creatures navigate the environment is through sense. So the
+uh here we can see basically green is showing plant scent and red is showing
+animal scent and uh the gases as well as these scents are constantly diffusing
+around in the environment. So basically they are released by different organisms
+or entities and then they diffuse around and mix and um that sort of like allows
+resource sharing that's not directly through like touching close type
+interaction. And they're able to navigate and find food essentially by um following the gradient of this scent as
+it's diffusing out in the environment. Um we can also visualize the
+distribution of food in this world. So this is showing again green here this is like dead plant matter and blue is
+showing dead animal matter um which is the sources of food after things have
+died or been killed that things go and eat. Um and even though these creatures
+are constantly competing for resources, this ecosystem is actually extremely
+stable. So, as far as I've tested it, it's stable for hundreds of millions of
+simulation steps, which is months of real world time. Um, and in this
+version, there's no explicit evolution or learning happening, but we'll discuss
+later why this is going to be less and less the case going forward. So, you might also have noticed that
+there's sound. Um, basically the way this works is that every single entity can trigger or
+activate sounds. So, there are ones for um when an entity spawns in, there's a
+little popping sound um and clicking and breaking sounds when things are torn apart or kind of explode. Uh, most of
+the sounds are just my mouth sounds kind of voiceover for now. Uh, but when
+thousands of them are playing, you can't uh tell that easily. So,
+Uh, and of course this is all running in real time, so that means that it's naturally interactive. So we can do
+stuff like push things around. Um, we can delete and remove stuff. Um, we can
+spawn in entities, entities, and structures dynamically.
+Um, and we can customize their properties. So you can basically like edit um the structures and the type of
+material that you're injecting into the world.
+And we can also take control of, for example, a single entity to sort of become embodied in this environment. So
+we can grab things, break it off, toss it, uh pull things around. Uh this is
+like a a membrane, kind of like a tape measure almost or like a roll of string that can uh be cinched together. Um, we
+can also control a bunch of entities at once, maybe that are connected in a giant blob to uh to uh just do some joy
+basically. Um, uh,
+and and bump around into things um just place things in the world. It's
+kind of fun. You can also actually control a bunch of entities that aren't connected either. You can just be in
+charge of any number of them really. Um, and even when you are controlling that
+many, you can they can still all individually grab things. So, um,
+basically they all try to grab the closest thing and it ends up creating some really interesting structures. Um,
+and kind of the way that Moat is designed and its systems to sort of like naturally allow for this sort of like
+scalability and composability of these elements. These weren't things that were super explicitly designed, but more just
+uh like interesting uh byproducts of its kind of design philosophy. Um, another
+random interesting thing we can do here is we can fill up one of these membranes full of stuff to create a lot of
+pressure. Um, and we could like clip off the end of it and jet out some particles
+to send it shooting along. Um, this is again like not anything that I intended,
+but just sort of like one of the like fun byproducts of having like a like
+great physics engine um that runs at a large scale in your world. Um, and
+here's doing the same but with like stringy wormy uh membrane elements, which hopefully doesn't gross you out
+too much. um blasting off.
+And of course, we can explode things. Something that you'd naturally
+want to do, I suppose. Um
+it's a larger one. They broke this broke the sound there for a second. Um we can create chain reactions. is like a chain
+of uh things activating uh causing you know volatile elements to sort of react
+really rapidly. Um we can also build mechanical systems. Um
+so I think that video is going to take
+longer than I want.
+create gears. There's bigger versions of this. This is sort of placeholder, but we can also do other interesting things
+like simulate fluids and uh pressure. And this is basically a bunch of blobby
+elements getting sort of forced through these pipes. Um there's a lot of emergent yeah like fluid dynamics from
+this particle system. when you basically mix in the right forces at this scale.
+Um, and we can dynamically just about anything in the any of the like global
+parameters of the world. So here we're adding vertical gravity causing everything to like sort of come
+cascading down to the bottom there. Um, creating sort of like a vertically
+oriented world. Um things are sort of dangling down a bit. Um, and we can do
+the same thing, but pulling things in towards the center to collapse it all in
+and create kind of a a planet, a ball of uh
+all kinds of different uh different life just getting mixed
+together in there. Um and we can also graph and visualize um different
+metrics, population changes, resource levels, um other metrics inside the environment. This is actually built uh
+by a uh student who uh Mano Adupta who I
+hired recently for some work on this project. Um and he's just done a really amazing job. He's got a pretty insane
+amount of knowledge and experience in GPU programming and Rust and things. uh for someone his age. So been really
+impressed with that. Um and there's some really interesting things that you can
+see from this. Um it allows us to really easily pick out for example these are like predator prey dynamics here. So we
+have in red carnivores and herbivores and basically you sort of see this like following pattern where when the say the
+herbivore population spikes then you get a um carnivore population spike. Uh so
+this is just like another example of like the emergent dynamics in this world that um
+yeah are really interesting to analyze and it makes it for a really makes for a really interesting model um of a
+biological system. Um but besides doing just some sort of like quick analysis in
+the engine, you can actually build this whole um the whole simulation the whole
+engine as like a standalone Python library basically. So you can run the simulation on say a server or whatever
+machine and uh basically do automated experiments and pull data out directly
+as numpy arrays. It's like just works very naturally for
+it. Um, it also runs on like pretty much any device. So, this is like basically
+showing it going on a phone, a tablet, a laptop, and a Linux desktop. So, with a
+with a Microsoft controller, which is kind of annoying, but um
+it works pretty well. So, uh, yeah, that's a lot of things. Um,
+uh, before going deeper though, I want to give a little bit of background about the motivation of this project. Um, and
+kind of talk a bit about how it came to be. So, this is me in 2013, uh, in high
+school teaching myself, uh, programming from YouTube in my room. Um my senior
+project actually was like building this like particle simulator thing. So actually not so different from some of
+the stuff that I'm doing now these days. This is good old good old Java.
+Um in college I started to do some larger scale versions of this. This is like a cosmological simulation of like
+galaxy formation. So um like millions of particles uh actually kind of a similar
+number to what you can run now in real time if you use the right methods but um
+uh yeah done in a somewhat different way. And around that time also, one of
+the really sort of like influential aesthetic inspirations for this project was uh some work that I did with my
+friend Alex Miller, Space Filler, um who has uh basically we collaborated on this
+project for a uh art installation that was on the side of this building. Um,
+Alex did some really amazing work in it and I got to this is a thing that I was
+prototyping in that project back in the day. Um, and he's done a lot of work similar in the space and it was really
+really fun to work on this but there was a lot of kind of limitations of that medium and that projects. It's like time
+scale. um how we were able to basically like the format when it's on the side of
+a building kind of means that you're limited in how much depth you can have evolving over time and also for
+interaction. And it was kind of like it was really fun to work on this sort of simulated ecosystem. But we ended up
+cutting out a lot of like real sort of like grounded simulation to just sort of
+make something that looks nice and um like is you know pleasing at any given
+moment but doesn't necessarily have like a real like model of like resource consump consumption and um navigation
+and those more kind of like interesting biological physical constraints. Um, and
+while I have done I've been doing this kind of work for a long time, I've actually also worked on um a variety of
+other projects in like computer graphics. This is shader park um a
+JavaScript library for writing interactive shaders. And this is uh some
+neural cellular automa um that uh was some uh machine learning work that I've
+done as well. And actually uh the project that sort of was the seed
+for this one in terms of motivation was also not directly related. Um, but
+basically several years ago, I started this project where I was training a reinforcement learning agent to play the
+original Pokemon game. Um, and I made this in-depth YouTube video uh,
+analyzing the process and highlighted the ways that um, it's sort of like the AI's learning aligns with and deviates
+from sort of our own learning processes. And people really connected with this. There was a lot of folks that were
+really interested in trying to run their own experiments like this. Um, people
+that were like new to machine learning or even new to programming that were like this just looks really fun and
+interesting. I want to like figure out programming to to do this, which is awesome. Um but yeah, this is this is uh
+created a website at one point uh eventually that allowed all the people training their models to sort of stream
+their different agents to this collective um shared map where you can see everyone's like runs in real time
+sort of progressing. Um someone's kind of showing off there I guess. Um
+uh and yeah, so people were really fascinated by this kind of like actual
+novel interaction of getting to like tweak the objectives of a machine
+learning model um in like their own simulated environment. Most people at this point have, you know, probably
+interacted with some AI system as kind of like just using the end product, but
+it's like really rare for someone to actually have any like hands-on process
+in the creation or training of these things. So, I think it's something that people are very like like interested and
+curious about, but it's really kind of like very much a field of experts. There's a lot of like barriers to um
+getting there. And when I originally started this project, I picked Pokemon because um or I picked Pokemon Red
+because it's this really old game. So you can simulate a lot of time really rapidly. You can run your experiments
+without having your own data center and you can see results in like a reasonable amount of time. Um, and that kind of
+sort of idea, people's response and interest in that was sort of like the
+first seed of like what would it look like to create a game, an engine that was designed to make emergent learning
+behavior as efficient as possible. Um, cuz like in existing games, they're made to, you know, look good, to make sense
+for the player, but they're not actually like Yeah, that's not that's not like a
+thing that is a part of like games. they don't have like learning adapting
+agents. They might have AI, but not in kind of the modern machine learning sense. Um, and there are researchers
+that will make environments that are meant to sort of like induce these things more quickly, but they're not actually like designed to be fun or
+accessible at all. Um, so it's kind of like a unique combination, I think, to
+put those things together. So yeah, kind of some of the design considerations for something that would
+fit that bill is like running at a massive scale is good because you can kind of either paralyze between multiple
+games um that are happening simultaneously or you can have everything sort of exist in the same world. Basically to do like machine
+learning you need to see like a lot more experience has to happen much more quickly than um than like how a human
+would learn. You don't just see something a couple times. That's how that's how these systems work right now.
+Um so basically by having lots of things all interacting at once and very fast
+you can have those dynamics um emerge more quickly. And if you want it to be
+something that people can actually use, it needs to like run on a regular device, not like on Nvidia data center,
+um, you know, like $20,000 cluster. Sorry, not 20,000, probably like 2 million. Um, uh, yeah, stupidly
+expensive. Um, it should run on like regular hardware. Um, and there was also
+kind of this realization too in the design of like a lot of the things that the people that were like new getting
+into this stuff actually have a lot of like same pain points as like real
+researchers or scientists. Like things should be easy to set up. You want experiments to like happen quickly, see
+results quickly, and you want to like visualize things well. You wanted to be able to like interact with stuff. So
+that was also like an interesting realization is how um people doing like
+cutting edge science and people just getting started want the same things. Um
+so kind of the choice of how I decided to design this is using a experimental
+GPU based engine where um everything is simulated on the GPU. Uh this the
+computer's graphics card. Um, and there's benefits for this because it
+means that you can run a really large simulation. Um, and it's also natural
+fit for the computations that are necessary for machine learning. Those are just like it's also it's basically
+just a lot of math essentially, a lot of calculations that um, both the simulation and the ML need. uh the
+machine learning algorithms need and GPUs basically process lots of things in
+parallel simultaneously. They're more difficult to program, but if you can
+figure out how to do it, they will do a lot more work. Um kind of the tech stack
+that I chose in this is the engine built in Rust. I use WebGPU um the WGPU
+library, not with a browser involved at all. um just to basically have this like
+crossplatform general like GPU API for both graphics and compute. Um and basically the sort
+of overall architecture of the system in moat is that it is a parallel graph
+processor which means that there are edges and there are nodes. So you can sort of see in the world here uh that
+this world is essentially a graph. You have um these sort of particle entities
+and you have edges connecting them. Generally the sort of like main thing that the graph is used to represent is
+like a particle spring system which means um particles that like repel bounce uh reflect off of each other. And
+then the the edges of the graph are like the springs that connect entities together. Um, and so they primarily
+simulate this particle spring system, but they also do other things too. There's other data besides just physics
+data on the entities that um simulates their like internal energy and other
+like things that um like their their properties. Same with the the edges.
+they can transmit other arbitrary data between them besides just spring forces. And there's also a background grid which
+um connects the gases and the other elements um together. Uh really quickly,
+I'm going to try a little live demo. We'll see how it goes to talk about um a
+few of the other design principles that I've used um in this engine.
+and see if I can operate it while looking at it at this point angle.
+Okay. So, uh a few design principles that I've sort of used to guide my process um in
+sort of like focusing on what I think is important and interesting. Uh the first
+one is no facades. And what this means is it's kind of referring to uh
+graphics. This is kind of like in response to um modern computer graphics
+tends to have a lot of very sort of like surface level characteristics. It's very easy to take a uh you know game engine
+like Unity or Unreal and load up some world where you get um you know photorealistic lighting and materials
+and like it looks great but then you go to interact with this world and like the actual mechanics dynamics of the world
+are kind of like hilariously simple in comparison. Um and it's sort of like jarring this disconnect between how it
+looks and how it actually works. And I'm very interested in trying to just like
+fully invert that as much as possible by focusing entirely on how things work and
+just sort of presenting them, rendering them in the simplest way possible. So
+for example, like everything in the world in the engine is basically like only rendered if it's an actual like
+functional part of the environment. So nothing has you know like no piece is
+there because it's not like a physical simulated piece of the world. Um it
+doesn't have like some function even though like colors are like determined by like their functional components. Um
+uh and this might be a principle that I will relax more over time to like get things to look prettier in the end. But
+in this phase of development I find it very helpful to um stay focused on what I think is interesting or important.
+Okay, our next one, our next one we're losing a little bit, but this says
+decentralized dynamics or it did rather. Um, and what this means basically is
+that the way the systems are organized and interact um in this world are not
+sort of like top down. All of these plants, for example, they don't have like there's no sort of like logic or
+code that determines how this whole plant should like behave as a whole.
+There's no top level thing that's managing um
+uh the like full thing. It's basically just the sort of like individual
+elements like cells of the larger organism interacting with their sort of own dynamics. They can share energy.
+they can um you know grow if the resources are available. But basically
+um like everything is decentralized in that way where like if you were to split
+a plant apart both ends will be able to keep growing. They're not like there's only one plant system attached to it or
+something like that. Um, and that sort of like it's both beneficial both for
+the composability of the system because it means when you recombine different elements that they're going to just
+naturally function together better because there's not like this top level structure. They're just the product of
+these lower level simpler behaviors. Um, and it's also great for performance. Um,
+because things scale nicely when it's just all these simple sort of elements.
+It is trickier to design things that way but um it is uh it is beneficial. Um
+this third one here all entities are players. This is talking about um how we sort of saw earlier that like all of the
+abilities that the player has here to say um like grab onto stuff um to like
+push things, spawn new elements. These are things that like all of the um all
+of the entities in the whole world can do. Um and that sort of allows it to like ultimately we want like interesting
+like like creatures agents in this environment like doing like complex
+behaviors and if they don't have the same capabilities as the player that's basically not going to be possible. So
+um uh yeah that's that one. The fourth one
+here is uh says diioetic interfaces. And
+what this means basically is that as much as possible trying to have um
+interfaces that are a part of the world rather than um like menus and UIs that
+pop up. Now, this is one that I've like compromised a bit already. There are a lot of like menus and things that you
+can look at. They're kind of meant to be sort of like more development tools. Um, we'll see how far I'm able to like stick
+with this one. But, um, some good examples of this one are like the fact
+that these membranes here um are like Oops. Okay.
+All right. So, I actually didn't mean to do that,
+but it still is a actually it sort of intended that even if I make this
+mistake, um uh it actually demonstrates the principle
+because essentially these are all um these are all like extendable elements
+in the world that um you can basically
+pull out and extend to sort of like create a wall, a boundary and like an individual like entity can just grab it
+and pull it along without like having to go through some menu or interface like a UI. Um, and there's like a lot of
+interesting benefits to that besides that it's just more like interesting and engaging to interact with. Like you get
+these like fun interactions, right? where because that part of the interface is in the world, if you bump them all
+together, it causes this huge crazy chain reaction, which would never happen if you were just creating one through
+like a menu or something. Um,
+okay, back to
+check time. So basically the way that this um system
+has kind of implemented all these behaviors uh currently there's 100 and something
+that I've implemented but they basically are kind of a bunch of like fine grain
+behaviors that determine like the properties how um each entity like
+updates itself. So kind of like a most like a really simple entity without like
+any sort of living or interesting properties would just kind of have like repulsion. It's just sort of like a physics particle. It like is inert
+matter. Um but there are um oops uh
+a whole bunch of different um interesting ones that we can combine,
+mix and match. Um uh so like the plants, the herbivores for example, they have
+their behaviors because they are like the herbivores have they follow the
+plant scent and they eat the plants and they kill the plants. Those are all like individual components. Um and you can uh
+mix and match these. The uh plants have like a photosynthesis component and that they grow connected to each other. Um
+which allows a lot more composability. talking in terms of like actual sort of like concrete data. This is like the
+data structure for one of these entities. There's sort of like a particle component which contains like
+physics properties and then there's this uh outer data which contains more kind of like organism data related to like
+like how much energy it has um how much health, how old it is, what generation it is. So the entities actually track
+like how many like ancestors back they go and other there's they have room for morphological data um as well in there.
+And then these are the links the edges that are pretty simple. They basically have just a like reference a pointer to
+the different entities um and then some other like physics or behavior components attached to them. Um
+um yeah and I will say as well that
+basically getting the memory management on this right as maybe you can imagine um particularly in the GPU programming
+context we have all of these entities which are like spontaneously like creating new entities and then there's
+like these edges that connect them um to like make that work on the GPU. It ends
+up being this like like pretty crazy process where basically there's like a custom GPU memory allocator that I have
+that works on um basically just like a
+flat buffer of entities and links um that keeps the buffer dense at all times
+by um sort of like uh marking marking
+off elements that are um basically need to be deleted and it finds elements to
+move into that space. Um I have a I have a picture to show this but I didn't uh
+get to stick it in here unfortunately. Um this is sort of like a timeline of
+basically all of the different GPU compute passes that happen in a single uh simulation step. Uh not all the
+labels are readable, but there's ones for updating the background grid, doing the memory management process, um doing
+physics substeps, uh basically executing all the different like entities,
+component behaviors. Um it's something like 15 plus compute dispatches that
+happen per frame. And there could be potentially multiple of those per frame. Um
+uh for rendering I can just really quickly show the like render process here. This is sort of like proof of that
+principle earlier that it is really simple. There's just like a few passes really. Um basically it puts the state
+field down in the back and then it renders the edges the links by basically
+transforming rectangles. All of the all of the geometry is composed of
+triangles. So, um these are like transformed triangles that then get like
+stamped out with a shader to have their their um shape and sort of attenuation.
+Um and then it renders the particles on top of that and then it layers on the UI
+in one more um uh dispatch not pass sorry. Um, and even though I haven't
+embellished in things like fancy um, post-processing effects or other like
+graphics things, it does sort of like carefully um, render uh, render world
+renders edges of the objects using like analytic sort of anti-aliasing so you get really sharp edges. That's something
+I didn't get to show, but if you zoom super far into these things, they stay like really really sharp. Uh so anyway,
+I want to talk a little bit about the future vision of this project. Um I have
+a lot of inspirations. So um particularly like sandbox simulation
+games. Um uh for example like Factorio is really interesting and how many sort
+of like different like crazy mechanisms they're able to like like you can really
+like build this system that feels like you have to It feels like uh programming in a lot of ways where you're like
+building this thing and you end up with this spaghetti and you have to like debug it and fix it, but it's like very satisfying because you get to sort of
+like build this whole world. Uh Kerbal Space Program is like another really great one um that like has like all of
+this real like aerodynamics orbital mechanics that um is like it just feels like fun and casual but you actually
+have to develop for like all this intuition for like real physics to sort of explore this world. um which I think
+is really cool. Um Minecraft is another great example. Um it has like a lot of stuff going on in it, but for example,
+just like Redstone is kind of like this whole simulation of like digital circuits and there's like huge like
+community around like building stuff um in this engine in this world. Here's
+sort of like a random old uh one to throw in, but powder toy was something that definitely like influenced me when
+I was younger quite a bit, which is this sort of like one of these like falling sand games that has like a lot of
+different elements. Uh I remember I was playing this I put it on the class or in the one of the school computers in
+chemistry class and was playing it and the teacher came over and I thought I was going to be in trouble but she looked at it and it's like this is fine.
+You can keep doing this. Um, so
+[Music] uh yeah um these games are popular
+because they're fun. They're not like meant to be educational games. Like
+people play them. uh I get really into them because they're fun and they're also curiositydriven which is something
+that is really interesting and important to me that like you can make something that like you are motivated to engage
+with it because you're just really curious to try something or to understand how it works and it's not like it's gified and I don't know
+there's all kinds of like horrible um things things out there these days um in
+the the gaming world that are like not not a good motiv ations or ways to
+engage with them. Um, and they're like creative mediums. Like all these things you like build crazy stuff that's like
+really cool and they're like very unique kinds of mediums. Um, and they like inspire you to like learn and solve
+difficult problems. So those are like big inspirations for me. Um, so kind of like my objective is to take what these
+games did for like logistics, space flight, digital circuits, chemistry, etc. Um, and to do that for like biology
+and AI to like have um, uh, this like very fun and accessible
+like entry point into these things. Um, but like even like sort of like consider
+these tools as like real tools for science. Um, because I think beginners and researchers actually really want the
+same thing. Um, so that's the end.
+Um,
+thank you. Uh, if you're interested in getting involved with or supporting this project, let's chat. Here's my email
+address. It's not there. I forgot to put it there. Um, come find me. um or look
+it up. Maybe you can find me online. Um uh thanks again for coming out. Uh
+thanks for recurring this. Um uh yeah,
+thanks in particular to Ava and Emily for help organizing the event. Um
+uh and providing really helpful feedback. Um yeah. Do I do questions or
+you going to say something? All right. All right. We have a few minutes. Let me
+check the time. If we could get the lights back on, we'll go to our Q&A section. Yeah, we have about 15 minutes
+for questions and so we'll do some Q&A and then Peter, I'll ask you to just repeat, you know, a summary of the
+question into the mic here when you get it for the recording. for all the rest of y'all.
+I was curious, what are some of the most surprising emergent dynamics that you saw that maybe like broke the game or
+just led you to go wow? Yeah. Uh, so the question was, what were some interesting emergent dynamics that
+were wow or broke the game in interesting ways? a couple that come to mind off the top of my head, I guess, in
+terms of gamebreaking. Um, uh, one of them is actually this, um, mode, which I
+really wanted to show, and maybe I can do it really quick here because it'll
+just be better to see it than to explain it. But um if we take all of those
+components, those behaviors that I was mentioning before and I was talking about how they were um
+uh composable uh basically what we can do is we can just generate completely random
+components um in a world and because there's like hundreds of them and they're all sort of like binary flags um
+you will get um uh there's like billions of combinations essentially actually a
+lot more than that. It'd be you know two to whatever number of components there are. Um so I'm not showing this very
+well but essentially these are all like randomized organisms. So I didn't create these things. Um I can't explain to you
+like how they work or what they do. Um some of them are kind of like broken and that they don't like really follow like
+energy constraints and just like grow exponentially. This one's kind of funny
+looking. There were some other if I if I had caught that earlier um I probably
+could have seen some of the more interesting a lot of the like interesting ones just get
+overwhelmed by the ones that are like broken basically. Um uh but that's
+something that's like very much like um interested that's like a big avenue for the future is like randomly generating
+new organisms, you know, like uh plants that can move or uh that eat animals or
+like animals that do photosynthesis like crazy recombinations like that. Um
+mutations. Yeah, definitely. Definitely. Um cool.
+Uh so you talked about your uh previous projects um in like reinforcement
+learning and I don't think you mentioned it. Oh,
+sorry. Keep saying what you're saying. I might have missed it. um how does how
+will you apply like machine or reinforcement learning to this or is
+that not part of the plan or not part of this project? Yeah, that's a great question. There's a
+lot of like um there's a oh sorry yes question was how will I basically
+integrate reinforcement learning into this? Um and uh basically sort of the
+idea is that it's kind of like multi- aent reinforcement learning. we have lots of different um uh critters and
+they can each have sort of their own like observation of the environment already. There's basically like sort of
+like a like simple handcoded model for each of the behavior components where
+like they observe their world um through like looking at the sense or the resources on like the the vicinity
+around them and then they take actions in terms of like um they can exert a force or they can like attack a thing or
+like duplicate. Um, so that's kind of like the reinforcement learning like framework of like like observations,
+actions, and then like rewards can be, you know, based on like uh you could
+imagine coming up with different um rewards for different behaviors. There's definitely a lot of like interesting
+technical stuff for like how to like implement that with that system.
+um probably don't have time to get too far into that now, but it's definitely
+like something that I'm really interested in. And this is all kind of in support of essentially having this
+like system. Uh
+uh so life on Earth was for quite a long time and then there was like a great
+explosion and you had all this desire. What do you think it would
+take essentially like the explosion to happen here.
+Uh yeah, so the question is what would it take for the Cambrian explosion to happen here? And I think that's a great question. That's kind of like maybe more
+or less the question of like the field of artificial life and like what is kind of like the right system to like
+efficiently reproduce um uh that kind of yeah like complexity explosion. Um, and
+I don't know if anyone like like you know I don't think anyone knows the answer. Maybe like unlimited compute
+would help for sure. Um but definitely like my sort of like approach here which
+is definitely a bit different than um some other like a life researcher work is kind of to have like minimal
+primitives that are very expressive in terms of like if you have
+a really small genome you can have like a lot of different interesting possible behaviors without like some without like
+the vast majority of like mutations making nonsense. So for example, when we
+have like all of these like fine grain behavior components, um it means that like like getting some new interesting
+complex behavior um is like not too many
+like you don't have to like randomly combine like too many elements to create that that you have this like very
+expressive representation where like you can create a lot of different you know morphologies, organisms, behaviors. um
+with like a very compact representation. Um I can talk about it more, but that's
+probably good for now. Um uh maybe someone in the back now.
+Hey. Um so this seems like it's somewhere in between on the spectrum
+from like game to research tools, maybe art project. I'm curious like you
+mentioned some things like carpal space program um or factorial that have these really complex systems in them but also
+have kind of goals that motivate the player to engage with those systems. Do you eventually envision this project as
+like being a bit more gamelike having some higher some higher level goals that
+motivate people to engage with ama how this works or do you imagine being more
+situated in the research tool space where people are setting up experiments in this and seeing how they play out
+maybe something a little bit yeah I'm I am open to it I would say
+that sorry repeat the question is um uh uh what was the question the question
+was uh uh am I like do I want to add more
+gamelike uh motivations or objectives uh clear goals? Um and
+uh yeah, so the answer is that I'm I'm open to it, but I'm kind of primarily
+I'm I'm much more interested in kind of seeing how far curiosity can go or be
+pushed. Um the example of the C page program for example, I actually played
+the most like most of the time that I played that game. It was in the beta before it actually had like the the
+career mode of like any of the actual objectives where it was literally just a sandbox. You have like unlimited budget
+and all the parts and like you don't get anything for like visiting or achieving
+anything in the world, but it was still like so fun and there's like you make up your own objectives. Um, you know, you
+just like see the thing in your sky or in the sky and you're like, can I get there without exploding a thousand
+times? Like, probably not, but maybe 2,000 times will do it. Um,
+yeah. Yeah. Um, on a more system level u
+perspective, uh, what are like the limiting factors of mode currently? Are you like bounded by the hardware of the
+device you're running mode on and have you like experimented with like multi GPU settings or
+uh yeah good question. So the it was um uh what are like the system limitations
+uh in terms of kind of like the hardware. Um yeah, so like um any kind
+of like most modern sort of like like applications are probably like limited
+by like memory bandwidth and like a lot of the like optimization especially in
+the GPU where there's so much compute available kind of comes down to like can you make your data structures as small as you possibly can so that they're
+really cheap to get on and off of the chip and like really thinking about like ways to do memory layout so that
+everything is like colloccated that's like very actually challenging to do for like big like unstructured kind of like
+particle like sparse systems like this is a very difficult problem to map onto the GPU. Um I kind of had to tap some uh
+some friends that work on like GPU simulations kind of like um a a lot to
+get some key insights there. Um and also different devices have in terms of like
+limitations um different devices have like massive range of of um power to
+them. So like a mobile device um you know is maybe onetenth the power of like this laptop which is like one10enth the
+power of like a high-end GPU. So there's definitely like a challenge in terms of
+like you know like how big of a world can you have how like fast can you speed up time depending on what device you're
+on if everything is like efficient you can still do like interesting stuff at the smallest scale but um uh
+yeah like particularly multi-GPU I haven't like I've maybe thought about it but I haven't actually like made any
+plan of how it would be implemented um for this but you could certainly have you know lots of simulations running um
+in parallel with a like desktop GPU. You can run worlds that are much bigger than
+the ones that I've shown here or run these ones at like 10 times like speed essentially. Um yeah.
+Um Max um I've done some GPU stuff before, but
+it's always been like a lot harder to debug and to learn and there's like weird error messages. Do you have any
+advice or pointers for somebody who want to learn GPU programming?
+Yeah. Okay. The question was do I have any advice for people that want to learn GPU programming? Um
+yeah. So I mean like like I will first just acknowledge that yes it is not it
+is not easy uh to do to program GPUs. They are harder to think about how you map them and like just the tooling is
+kind of crazy. like different platforms have all this like have their own APIs for everything and they're not
+consistent in the same way that CPUs are. Um so there's real challenges but
+there are there are definitely like tools that exist that make it easier. There's some new stuff. For example, I'm
+using um web GPU which means that I can just write one um version of my code and
+run it on any device. Um, uh, you know, there's stuff like CUDA and DirectX and
+Metal and like they're great, but like they only work on one platform. So, if
+kind of depends if you want to ship a thing to to all of that. Um, uh, particular tools, the Metal debugger on
+um, Mac OS is quite good. And if you have say like another application that
+translates to Metal like a Unity application or WebGPU um you can still
+basically use that debugger to sort of like walk through um shader programs
+like using shader toy where you just have like a simple setup that works a lot to like try things out and get
+comfortable with is good. Um and then just like part of it too is maybe just like building tools for debugging kind
+of as you go. like if you want to like inspect data state of the program like having ways to actually like built into
+your um program to to get at it without having to use some sort of
+extra tooling. Yeah. One more uh
+you use this model on the things like game of life. Um,
+I guess game of life. Oh, sorry. Yes. Uh, can I use this to model other
+things, other systems like game of life? Um, I'm thinking about that. Um, I think
+that there are ways to do that. I think like within this
+framework like you know to implement like game of light specifically that's probably something you would like add
+some code to do it's not like from just like the interface the UI I would be
+able to call like you show use that to like have a station or
+something like oh well in that case like if it's like you could you know make some like I don't know like a a transistor or like
+you know some little touring machine then then you can do anything um
+then it's then it's fair game. Uh so like I certainly could not rule that
+out. Maybe you can um that wouldn't be very efficiently simulating those
+things. Um you can actually do I did an experiment where I swapped out some of
+the like particle particle repulsion code with code with the uh with the formula from is it smooth life or
+linear. I have some videos which I won't dig up right now, but um uh you can
+definitely like pretty easily hack it to do um a lot of these adjacent things.
+All right, that's all the time we have. Let's give Peter one more round of applause.

@@ -113,3 +113,11 @@ Cellular, biophysical ecosystem simulator modeling plants and cellular organisms
 ## [2026-08-18 02:09]
 - Did: Fixed startup crash by removing trailing syntax bracket in `renderer.js`, and eliminated all meristem cancellation/decay code paths so an active meristem bud stays locked and merely pauses when resources are depleted until sugar/water recover.
 - Why: Comply with user directives to resolve initial crash and enforce that fired meristems can never be cancelled under low resources.
+
+## [2026-08-18 18:10]
+- Did: Reviewed the full Mote presentation transcript and 12 architecture screenshots.
+- Why: Study Peter Whidden's design principles (No Facades, Decentralized Dynamics, All Entities are Players, Expressive Minimal Primitives, coupled gas/scent diffusion grids) for ecosystem simulation design.
+
+## [2026-08-18 23:07]
+- Did: Finalized architectural design for the "Generic Pipeline Pool" (Bitflag / SoA) engine refactor, updated action_plan.md, and created implementation_plan.md.
+- Why: Comply with user directive to pivot away from brittle AST rules toward high-performance, evo-devo style continuous pipeline genetics, and push changes to a new git branch.

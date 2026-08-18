@@ -185,8 +185,9 @@
 
 ### Tasks
 - [ ] **7.1 — Implement Genome Mutation Engine (`mutation.js`):**
-  - Mutate trait weight matrices, physiological parameters, slot firing orders, and rule condition thresholds when `MUTATE` or reproduction occurs.
-  - Structural mutation: add, modify, or prune rules with low probability.
+  - **Gene Duplication & Divergence:** Shift from random rule synthesis to duplicating existing, working rules (gene cassettes) and slightly shifting their target slot or trait bias.
+  - **Trait Vector Drift:** Mutate continuous 8-trait allocation budget for smooth morphological transitions.
+  - **Canalization:** Clamp threshold mutations to safe ranges to prevent AST logic deadlocks.
 - [ ] **7.2 — Detachment & Germination (Seed Dispersal):**
   - Specialized seed/storage nodes detach via connector decay or `DETACH` rules.
   - Detached seeds drift via physics/wind and germinate (`ANCHOR`) upon landing in moist soil.
