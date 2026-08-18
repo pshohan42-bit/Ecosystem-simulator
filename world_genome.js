@@ -198,7 +198,7 @@ const UNIVERSAL_CONSTANT_DEFS = [
         catLabel: '⚖️ Metabolism, Stress & Senescence',
         key: 'stressGrowthInhibition',
         label: 'Stress Growth Block Limit',
-        default: 0.45,
+        default: 0.70,
         step: 0.05,
         min: 0.10,
         max: 1.00,
@@ -519,7 +519,7 @@ const WorldGenome = {
 
     saveConstants: function () {
         try {
-            localStorage.setItem('ecosystem_universal_constants_v2', JSON.stringify(this.constants));
+            localStorage.setItem('ecosystem_universal_constants_v3', JSON.stringify(this.constants));
         } catch (e) {
             console.warn("Could not save universal constants:", e);
         }
@@ -551,7 +551,7 @@ const WorldGenome = {
 
     loadConstants: function () {
         try {
-            let saved = localStorage.getItem('ecosystem_universal_constants_v2');
+            let saved = localStorage.getItem('ecosystem_universal_constants_v3');
             if (saved) {
                 let parsed = JSON.parse(saved);
                 if (parsed && typeof parsed === 'object') {

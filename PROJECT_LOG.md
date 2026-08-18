@@ -2,6 +2,22 @@
 
 Cellular, biophysical ecosystem simulator modeling plants and cellular organisms with 8-trait metabolic matrices, Verlet spring physics, fluid transport (xylem/phloem), and genetic developmental rule engines.
 
+## [2026-08-19 02:42]
+- Did: Removed the "magical" 60% minimum capacity endowment from newborn organs, returning to proportional physical scaling. Increased the global fallback and UI default of `stressGrowthInhibition` from 0.45 to 0.70. Bumped cache-busters and localStorage keys to `v3` to enforce this.
+- Why: User requested `maxGrowthStress = 0.70` and pointed out that because storage capacity scales linearly with organ physical size, an organ naturally has a tiny absolute storage when young, meaning it requires less absolute sugar to reach a "healthy" unstressed fullness ratio. A 0.70 stress limit allows young buds to start growing on proportional natural resources without needing a magically inflated starting reservoir.
+
+## [2026-08-19 02:37]
+- Did: Increased guaranteed starting fullness of newborn organs from 40% to 60%, and reverted their physical size back to 1.0.
+- Why: 40% fullness caused exactly 48% metabolic stress `(0.6 starvation * 0.4 weight) + (0.6 dehydration * 0.4 weight) = 0.48`. Because the hardcoded `maxGrowthStress` limit is `0.45`, every newborn leaf was instantly "stress locked" and physically blocked from growing. 60% fullness reduces initial stress to 32%, allowing growth to commence.
+
+## [2026-08-19 02:32]
+- Did: Forced starting seeds to spawn with 100% full capacity regardless of config. Increased the starting physical size of newborn vegetative buds to `Math.max(2.0, 10% of size cap)` and guaranteed they spawn with 40% capacity fullness.
+- Why: Leaves were spawning at `size=1.0` (too small to photosynthesize meaningfully) and with insufficient sugar, causing them to immediately stall and fail to grow. Starting seeds were also not always initializing fully resourced.
+
+## [2026-08-19 02:27]
+- Did: Fixed vegetative buds dying instantly of stress by dynamically provisioning them with 20-40% of their parent's water/sugar. Activated two new pipelines in `DEFAULT_SEED_BOOK` to grow roots on slots 1 and 5 when water drops below 0.5 and root signals are low.
+- Why: Vegetative buds were receiving fixed tiny amounts (0.05) of sugar/water, causing instant starvation/dehydration stress. Emergency root rules were added to help plants survive dry spells.
+
 ## [2026-08-19 02:23]
 - Did: Added node `turgor` continuous recalculation to `simulation.js` metabolism loop and generated unique `speciesId`s for mutated offspring seeds.
 - Why: The visual turgor ring wasn't rendering because node water capacity wasn't recalculating into turgor every tick, and the Species Tree UI wasn't registering new evolutionary clades because mutated children were reusing their parent's exact ID.

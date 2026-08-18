@@ -33,8 +33,8 @@ function createSeedNodeFromDef(seedDef, sx, sy) {
     sn.generation = 1;
     sn.mutationLog = [`🌱 Gen 1 Founder (${seedDef.name || 'Custom Seed'})`];
 
-    sn.water = sn.getWaterCapacity() * waterFrac;
-    sn.sugar = sn.getSugarCapacity() * sugarFrac;
+    sn.water = sn.getWaterCapacity();
+    sn.sugar = sn.getSugarCapacity();
     return sn;
 }
 
@@ -715,7 +715,7 @@ function updateSimulation() {
         // Spend resources to grow physical size up to maximum size limit
         let sizeCap = n.getSizeCap();
         let isCapped = n.size >= sizeCap - 0.01;
-        let maxGrowthStress = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.stressGrowthInhibition !== undefined) ? WorldGenome.constants.stressGrowthInhibition : 0.45;
+        let maxGrowthStress = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.stressGrowthInhibition !== undefined) ? WorldGenome.constants.stressGrowthInhibition : 0.70;
         let maxCrowding = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.densityCrowdingThreshold !== undefined) ? WorldGenome.constants.densityCrowdingThreshold : 0.50;
         let isPhysicallyBlocked = (n.physicalStress > 0.35) || (n.crowdingDensity > maxCrowding) || (n.stress > maxGrowthStress);
 
@@ -782,7 +782,7 @@ function updateSimulation() {
             continue;
         }
 
-        let maxGrowthStress = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.stressGrowthInhibition !== undefined) ? WorldGenome.constants.stressGrowthInhibition : 0.45;
+        let maxGrowthStress = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.stressGrowthInhibition !== undefined) ? WorldGenome.constants.stressGrowthInhibition : 0.70;
         let maxCrowding = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.densityCrowdingThreshold !== undefined) ? WorldGenome.constants.densityCrowdingThreshold : 0.50;
         let isPhysicallyBlocked = (n.physicalStress > 0.35) || (n.crowdingDensity > maxCrowding) || (n.stress > maxGrowthStress);
 
@@ -812,7 +812,7 @@ function updateSimulation() {
         let isMature = (n.size >= n.getSizeCap() * matThreshold) || (n.size >= n.getSizeCap() - 0.1);
         let isBuilding = n.meristemBuildProgress > 0 || n.activeBuildSlot !== undefined;
 
-        let maxGrowthStress = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.stressGrowthInhibition !== undefined) ? WorldGenome.constants.stressGrowthInhibition : 0.45;
+        let maxGrowthStress = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.stressGrowthInhibition !== undefined) ? WorldGenome.constants.stressGrowthInhibition : 0.70;
         let maxCrowding = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.densityCrowdingThreshold !== undefined) ? WorldGenome.constants.densityCrowdingThreshold : 0.50;
         let isPhysicallyBlocked = (n.physicalStress > 0.35) || (n.crowdingDensity > maxCrowding) || (n.stress > maxGrowthStress);
 
@@ -978,9 +978,14 @@ function updateSimulation() {
                         child.sugar = Math.max(buildCost * 0.1, endowmentSugar);
                         child.water = Math.max(buildCost * 0.1, endowmentWater);
                     } else {
-                        // Vegetative buds receive small starting endowment
-                        child.sugar = buildCost * 0.1;
-                        child.water = buildCost * 0.1;
+                        // Vegetative buds receive a starting endowment from parent
+                        // Vegetative buds receive a starting endowment from parent
+                        let endowmentSugar = Math.min(n.sugar * 0.2, child.getSugarCapacity() * 0.5);
+                        let endowmentWater = Math.min(n.water * 0.2, child.getWaterCapacity() * 0.5);
+                        n.sugar = Math.max(0, n.sugar - endowmentSugar);
+                        n.water = Math.max(0, n.water - endowmentWater);
+                        child.sugar = Math.max(buildCost * 0.1, endowmentSugar); 
+                        child.water = Math.max(buildCost * 0.1, endowmentWater); 
                     }
 
                     // Align the child's parent connector pointing directly back to parent at Slot 0 (6 o'clock)

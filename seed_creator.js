@@ -45,8 +45,8 @@ const DEFAULT_SEED_BOOK = [
             { active: true, epiTrait: 1, epiThreshold: 0.4, sensor1: 0, operator1: 0, threshold1: 0.8, sensor2: 8, operator2: 1, threshold2: 0.25, actionType: 0, targetSlot: 4, traitBias: [0.8, 0.1, 0, 0, 0.1, 0, 0, 0] },
             { active: true, epiTrait: 1, epiThreshold: 0.4, sensor1: 10, operator1: 1, threshold1: 0.4, sensor2: 8, operator2: 1, threshold2: 0.6, actionType: 0, targetSlot: 2, traitBias: [0.1, 0.08, 0, 0, 0.22, 0.1, 0.5, 0] },
             { active: true, epiTrait: 1, epiThreshold: 0.4, sensor1: 1, operator1: 0, threshold1: 0.9, sensor2: 8, operator2: 1, threshold2: 0.7, actionType: 0, targetSlot: 3, traitBias: [0.1, 0.7, 0, 0, 0.1, 0, 0.1, 0] },
-            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
-            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
+            { active: true, epiTrait: 1, epiThreshold: 0.2, sensor1: 9, operator1: 0, threshold1: 0.5, sensor2: 4, operator2: 0, threshold2: 0.4, actionType: 0, targetSlot: 1, traitBias: [0, 0, 0, 0, 0, 1.0, 0, 0] },
+            { active: true, epiTrait: 1, epiThreshold: 0.2, sensor1: 9, operator1: 0, threshold1: 0.5, sensor2: 4, operator2: 0, threshold2: 0.4, actionType: 0, targetSlot: 5, traitBias: [0, 0, 0, 0, 0, 1.0, 0, 0] },
             { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
             { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
             { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
@@ -110,7 +110,7 @@ const createCustomGenome = createGenomeFromConfig;
  */
 function loadSeedBookLibrary() {
     try {
-        let saved = localStorage.getItem('ecosystem_seed_book_v28');
+        let saved = localStorage.getItem('ecosystem_seed_book_v29');
         if (saved) {
             let parsed = JSON.parse(saved);
             if (Array.isArray(parsed) && parsed.length > 0) {
@@ -128,7 +128,7 @@ function loadSeedBookLibrary() {
 
 function saveSeedBookLibrary() {
     try {
-        localStorage.setItem('ecosystem_seed_book_v28', JSON.stringify(seedBookLibrary));
+        localStorage.setItem('ecosystem_seed_book_v29', JSON.stringify(seedBookLibrary));
     } catch (e) {
         console.warn("Could not save Seed Book to localStorage:", e);
     }
