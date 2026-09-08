@@ -16,11 +16,20 @@
     <link rel="stylesheet" href="style.css?v=5">
     <style>
         #error-overlay {
-            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-            background: rgba(200, 0, 0, 0.9); color: white; z-index: 999999;
-            padding: 20px; font-family: monospace; white-space: pre-wrap;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(200, 0, 0, 0.9);
+            color: white;
+            z-index: 999999;
+            padding: 20px;
+            font-family: monospace;
+            white-space: pre-wrap;
             display: none;
         }
+
         .performance-hud {
             position: absolute;
             top: 10px;
@@ -77,16 +86,17 @@
         }
     </style>
 </head>
+
 <body>
     <div id="error-overlay"></div>
     <script>
-        window.onerror = function(msg, url, lineNo, columnNo, error) {
+        window.onerror = function  (msg, url, lineNo, columnNo, error) {
             var overlay = document.getElementById('error-overlay');
             overlay.style.display = 'block';
             overlay.innerHTML += 'Error: ' + msg + '\nURL: ' + url + '\nLine: ' + lineNo + ':' + columnNo + '\n\n' + (error && error.stack ? error.stack : '') + '\n\n';
             return false;
         };
-        window.addEventListener('unhandledrejection', function(event) {
+        window.addEventListener('unhandledrejection', functio n (event) {
             var overlay = document.getElementById('error-overlay');
             overlay.style.display = 'block';
             overlay.innerHTML += 'Unhandled Promise Rejection: ' + event.reason + '\n\n';
@@ -141,9 +151,14 @@
                 </div>
 
                 <!-- Inspector Mode Switcher: Metrics vs Decision Debugger -->
-                <div class="inspector-tabs" style="display:flex; background:rgba(0,0,0,0.3); border-bottom:1px solid var(--border-glass); padding:3px 6px; gap:4px;">
-                    <button class="inspector-tab-btn active" id="btn-insp-tab-metrics" style="flex:1; background:transparent; border:none; padding:5px; color:var(--text-main); font-size:0.68rem; font-weight:600; cursor:pointer; border-radius:4px;">📊 Metrics</button>
-                    <button class="inspector-tab-btn" id="btn-insp-tab-debugger" style="flex:1; background:transparent; border:none; padding:5px; color:var(--text-muted); font-size:0.68rem; font-weight:600; cursor:pointer; border-radius:4px;">🧠 Decision Debugger</button>
+                <div class="inspector-tabs"
+                    style="display:flex; background:rgba(0,0,0,0.3); border-bottom:1px solid var(--border-glass); padding:3px 6px; gap:4px;">
+                    <button class="inspector-tab-btn active" id="btn-insp-tab-metrics"
+                        style="flex:1; background:transparent; border:none; padding:5px; color:var(--text-main); font-size:0.68rem; font-weight:600; cursor:pointer; border-radius:4px;">📊
+                        Metrics</button>
+                    <button class="inspector-tab-btn" id="btn-insp-tab-debugger"
+                        style="flex:1; background:transparent; border:none; padding:5px; color:var(--text-muted); font-size:0.68rem; font-weight:600; cursor:pointer; border-radius:4px;">🧠
+                        Decision Debugger</button>
                 </div>
 
                 <div class="floating-window-content" id="node-floating-content">
@@ -235,11 +250,13 @@
                                     Universal Physical Laws & Strategy Matrix</h4>
                                 <span
                                     style="font-size: 0.65rem; color: var(--text-muted); display:block; margin-top:2px;">Global
-                                    biophysical laws and scaling matrix. Edits immediately re-balance world physics for all organisms.</span>
+                                    biophysical laws and scaling matrix. Edits immediately re-balance world physics for
+                                    all organisms.</span>
                             </div>
                             <div style="display:flex; gap:6px; align-items:center;">
-                                <button class="toggle-btn active" id="btn-univ-view-constants" style="font-size:0.65rem;"
-                                    title="Show Universal Biophysical Laws">⚡ World Laws</button>
+                                <button class="toggle-btn active" id="btn-univ-view-constants"
+                                    style="font-size:0.65rem;" title="Show Universal Biophysical Laws">⚡ World
+                                    Laws</button>
                                 <button class="toggle-btn" id="btn-univ-view-matrix" style="font-size:0.65rem;"
                                     title="Show 8x8 Trait Strategy Matrix">🧬 Strategy Matrix</button>
                                 <button class="toggle-btn" id="btn-univ-mode" style="font-size:0.65rem;"
@@ -274,15 +291,21 @@
                             style="display:flex; flex-direction:column; gap:6px; font-size:0.68rem; color:var(--text-muted); line-height:1.4;">
                             <div
                                 style="background:rgba(255,255,255,0.02); border:1px solid var(--border-glass); border-radius:6px; padding:8px;">
-                                <strong style="color:var(--text-main);">• Conservation of Mass & Energy:</strong> Photosynthesis and soil absorption drive fluid potential gradients, powering growth and transpiration.
+                                <strong style="color:var(--text-main);">• Conservation of Mass & Energy:</strong>
+                                Photosynthesis and soil absorption drive fluid potential gradients, powering growth and
+                                transpiration.
                             </div>
                             <div
                                 style="background:rgba(255,255,255,0.02); border:1px solid var(--border-glass); border-radius:6px; padding:8px;">
-                                <strong style="color:var(--text-main);">• Mechanical Limits:</strong> Connectors under high mechanical load snap and sever beyond the tension limit unless reinforced with wood.
+                                <strong style="color:var(--text-main);">• Mechanical Limits:</strong> Connectors under
+                                high mechanical load snap and sever beyond the tension limit unless reinforced with
+                                wood.
                             </div>
                             <div
                                 style="background:rgba(255,255,255,0.02); border:1px solid var(--border-glass); border-radius:6px; padding:8px;">
-                                <strong style="color:var(--text-main);">• Zero-Sum Trait Budget:</strong> Every node must divide its 1.0 budget across 8 traits. Specializing in leaves leaves less for roots or structural stems.
+                                <strong style="color:var(--text-main);">• Zero-Sum Trait Budget:</strong> Every node
+                                must divide its 1.0 budget across 8 traits. Specializing in leaves leaves less for roots
+                                or structural stems.
                             </div>
                         </div>
                     </div>
@@ -375,19 +398,27 @@
                                 <label><span>Signal Emission Rates</span></label>
                                 <input type="text" id="txt-gp-sigEmission" value="1, 1, 1, 1, 1, 1, 1, 1"
                                     style="background:rgba(0,0,0,0.3); border:1px solid var(--border-glass); padding:5px 8px; color:var(--text-main); font-family:var(--font-mono); font-size:0.75rem; border-radius:4px; width:100%; margin-top:4px;">
-                                <span style="font-size:0.6rem; color:var(--text-muted); display:block; margin-top:3px;">Base strength of emitted signals per tissue [Photo, Branch, Motile, Defense, Storage, Root, Seed, Sensing].</span>
+                                <span
+                                    style="font-size:0.6rem; color:var(--text-muted); display:block; margin-top:3px;">Base
+                                    strength of emitted signals per tissue [Photo, Branch, Motile, Defense, Storage,
+                                    Root, Seed, Sensing].</span>
                             </div>
                             <div class="slider-group" style="margin-top: 8px;">
                                 <label><span>Signal Decay Rates</span></label>
-                                <input type="text" id="txt-gp-sigDecay" value="0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015"
+                                <input type="text" id="txt-gp-sigDecay"
+                                    value="0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015"
                                     style="background:rgba(0,0,0,0.3); border:1px solid var(--border-glass); padding:5px 8px; color:var(--text-main); font-family:var(--font-mono); font-size:0.75rem; border-radius:4px; width:100%; margin-top:4px;">
-                                <span style="font-size:0.6rem; color:var(--text-muted); display:block; margin-top:3px;">How fast the signal dissipates through the network.</span>
+                                <span
+                                    style="font-size:0.6rem; color:var(--text-muted); display:block; margin-top:3px;">How
+                                    fast the signal dissipates through the network.</span>
                             </div>
                             <div class="slider-group" style="margin-top: 8px;">
                                 <label><span>Signal Range Limits</span></label>
                                 <input type="text" id="txt-gp-sigRange" value="250, 250, 250, 250, 250, 250, 250, 250"
                                     style="background:rgba(0,0,0,0.3); border:1px solid var(--border-glass); padding:5px 8px; color:var(--text-main); font-family:var(--font-mono); font-size:0.75rem; border-radius:4px; width:100%; margin-top:4px;">
-                                <span style="font-size:0.6rem; color:var(--text-muted); display:block; margin-top:3px;">Maximum hop distance for signals.</span>
+                                <span
+                                    style="font-size:0.6rem; color:var(--text-muted); display:block; margin-top:3px;">Maximum
+                                    hop distance for signals.</span>
                             </div>
                         </div>
 
@@ -448,14 +479,18 @@
                         title="Set custom config for all future mouse creation tool clicks">✨ Set Active</button>
 
                     <div style="display:flex; align-items:center; gap:4px; margin-left:auto;">
-                        <input type="number" id="input-sc-spawn-count" value="1" min="1" max="100" style="width:44px; text-align:center; padding:5px 2px; font-size:0.72rem; border-radius:var(--radius-sm); background:rgba(0,0,0,0.4); color:var(--text-main); border:1px solid var(--border-glass);" title="Number of selected seeds to spawn">
+                        <input type="number" id="input-sc-spawn-count" value="1" min="1" max="100"
+                            style="width:44px; text-align:center; padding:5px 2px; font-size:0.72rem; border-radius:var(--radius-sm); background:rgba(0,0,0,0.4); color:var(--text-main); border:1px solid var(--border-glass);"
+                            title="Number of selected seeds to spawn">
                         <button class="btn btn-primary" id="btn-sc-spawn-seed"
                             style="font-size:0.72rem; padding: 7px 10px; background:var(--green); color:#07090e; font-weight:700;"
                             title="Spawn only the currently selected seed species">🌱 Spawn Selected</button>
                     </div>
 
                     <div style="display:flex; align-items:center; gap:4px;">
-                        <input type="number" id="input-sc-random-count" value="5" min="1" max="100" style="width:44px; text-align:center; padding:5px 2px; font-size:0.72rem; border-radius:var(--radius-sm); background:rgba(0,0,0,0.4); color:var(--text-main); border:1px solid var(--border-glass);" title="Number of random seeds to spawn">
+                        <input type="number" id="input-sc-random-count" value="5" min="1" max="100"
+                            style="width:44px; text-align:center; padding:5px 2px; font-size:0.72rem; border-radius:var(--radius-sm); background:rgba(0,0,0,0.4); color:var(--text-main); border:1px solid var(--border-glass);"
+                            title="Number of random seeds to spawn">
                         <button class="btn btn-secondary" id="btn-sc-spawn-random"
                             style="font-size:0.72rem; padding: 7px 10px; background:rgba(56,189,248,0.12); color:var(--accent); font-weight:600;"
                             title="Add random seeds from the library into the world">🎲 Add Random</button>
@@ -504,9 +539,11 @@
                     <div class="seed-modal-buttons" style="display:flex; gap:8px; margin-top:12px;">
                         <button class="btn btn-secondary" id="btn-modal-seed-cancel" style="flex:1;">Cancel</button>
                         <button class="btn btn-primary" id="btn-modal-seed-override"
-                            style="flex:1.3; background:#f59e0b; color:#07090e; font-weight:700;">Override Current</button>
+                            style="flex:1.3; background:#f59e0b; color:#07090e; font-weight:700;">Override
+                            Current</button>
                         <button class="btn btn-primary" id="btn-modal-seed-saveas"
-                            style="flex:1.3; background:var(--accent); color:#07090e; font-weight:700;">Save as New</button>
+                            style="flex:1.3; background:var(--accent); color:#07090e; font-weight:700;">Save as
+                            New</button>
                     </div>
                 </div>
             </div>
@@ -561,24 +598,37 @@
                         </div>
 
                         <!-- Seed Spawner & Management Suite -->
-                        <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border-glass); display:flex; flex-direction:column; gap:6px;">
+                        <div
+                            style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border-glass); display:flex; flex-direction:column; gap:6px;">
                             <div style="display:flex; gap:6px; align-items:center;">
-                                <input type="number" id="input-sidebar-spawn-count" value="1" min="1" max="100" style="width:44px; text-align:center; padding:5px 2px; font-size:0.72rem; border-radius:var(--radius-sm); background:rgba(0,0,0,0.3); color:var(--text-main); border:1px solid var(--border-glass);" title="Quantity of selected seeds to spawn">
-                                <button class="btn btn-primary" id="btn-sidebar-spawn-selected" style="flex:1; font-size:0.72rem; padding:6px 8px; background:var(--green); color:#07090e; font-weight:700;" title="Spawn selected seed species">
+                                <input type="number" id="input-sidebar-spawn-count" value="1" min="1" max="100"
+                                    style="width:44px; text-align:center; padding:5px 2px; font-size:0.72rem; border-radius:var(--radius-sm); background:rgba(0,0,0,0.3); color:var(--text-main); border:1px solid var(--border-glass);"
+                                    title="Quantity of selected seeds to spawn">
+                                <button class="btn btn-primary" id="btn-sidebar-spawn-selected"
+                                    style="flex:1; font-size:0.72rem; padding:6px 8px; background:var(--green); color:#07090e; font-weight:700;"
+                                    title="Spawn selected seed species">
                                     🌱 Spawn Selected
                                 </button>
                             </div>
                             <div style="display:flex; gap:6px; align-items:center;">
-                                <input type="number" id="input-sidebar-random-count" value="5" min="1" max="100" style="width:44px; text-align:center; padding:5px 2px; font-size:0.72rem; border-radius:var(--radius-sm); background:rgba(0,0,0,0.3); color:var(--text-main); border:1px solid var(--border-glass);" title="Quantity of random seeds to spawn">
-                                <button class="btn btn-secondary" id="btn-sidebar-spawn-random" style="flex:1; font-size:0.72rem; padding:6px 8px; background:rgba(56,189,248,0.12); color:var(--accent); font-weight:600;" title="Spawn random seeds from library">
+                                <input type="number" id="input-sidebar-random-count" value="5" min="1" max="100"
+                                    style="width:44px; text-align:center; padding:5px 2px; font-size:0.72rem; border-radius:var(--radius-sm); background:rgba(0,0,0,0.3); color:var(--text-main); border:1px solid var(--border-glass);"
+                                    title="Quantity of random seeds to spawn">
+                                <button class="btn btn-secondary" id="btn-sidebar-spawn-random"
+                                    style="flex:1; font-size:0.72rem; padding:6px 8px; background:rgba(56,189,248,0.12); color:var(--accent); font-weight:600;"
+                                    title="Spawn random seeds from library">
                                     🎲 Add Random Seeds
                                 </button>
                             </div>
                             <div style="display:flex; gap:6px;">
-                                <button class="btn btn-secondary" id="btn-sidebar-clear-seeds" style="flex:1; font-size:0.70rem; padding:5px 6px; color:#f87171;" title="Remove all free unattached seeds">
+                                <button class="btn btn-secondary" id="btn-sidebar-clear-seeds"
+                                    style="flex:1; font-size:0.70rem; padding:5px 6px; color:#f87171;"
+                                    title="Remove all free unattached seeds">
                                     🧹 Clear Seeds
                                 </button>
-                                <button class="btn btn-secondary" id="btn-sidebar-clear-all" style="flex:1; font-size:0.70rem; padding:5px 6px; color:#ef4444;" title="Clear all nodes from the world">
+                                <button class="btn btn-secondary" id="btn-sidebar-clear-all"
+                                    style="flex:1; font-size:0.70rem; padding:5px 6px; color:#ef4444;"
+                                    title="Clear all nodes from the world">
                                     🗑️ Clear All
                                 </button>
                             </div>
@@ -958,7 +1008,7 @@
     <script src="mutation.js?v=5"></script>
     <script src="species_tree.js?v=5"></script>
     <script src="ui.js?v=5"></script>
-    <script src="seed_creator.js?v=5"></script>
+    <script src="seed_creator.js?v=9"></script>
     <script src="app.js?v=5"></script>
 </body>
 

@@ -78,8 +78,9 @@ function drawFields() {
             gg *= light;
             bb *= light;
 
-            fill(rr, gg, bb);
-            rect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE + 1, TILE_SIZE + 1);
+            // Use native canvas API to bypass massive p5.js overhead in tight loops
+            drawingContext.fillStyle = `rgb(${rr|0}, ${gg|0}, ${bb|0})`;
+            drawingContext.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE + 1, TILE_SIZE + 1);
         }
     }
 }

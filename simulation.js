@@ -18,10 +18,10 @@ let seedNode = null;          // Reference to the root/origin node of the plant 
  */
 function createSeedNodeFromDef(seedDef, sx, sy) {
     if (!seedDef) return null;
-    
+
     // Use the compiled genome configuration
     let genome = (typeof createGenomeFromConfig === 'function') ? createGenomeFromConfig(seedDef) : new Genome("fallback");
-    
+
     let traits = (seedDef.traits && seedDef.traits.length === 8) ? [...seedDef.traits] : [0.10, 0.0, 0.0, 0.0, 0.35, 0.05, 0.50, 0.0];
     let seedSize = seedDef.size || 6.0;
     let waterFrac = seedDef.waterFrac !== undefined ? seedDef.waterFrac : 1.0;
@@ -485,38 +485,38 @@ function processDecomposition() {
 
 function evaluateNodeGenetics(n, genome, nodeAudit) {
     if (!genome || typeof genome.activeFlags === 'undefined') return;
-    
+
     // Check all 16 pipelines
     for (let pIdx = 0; pIdx < 16; pIdx++) {
         // Check if pipeline is ACTIVE
         if ((genome.activeFlags & (1 << pIdx)) === 0) continue;
-        
+
         // --- EPIGENETIC FILTER ---
-        let requiredTrait = genome.epiTrait[pIdx]; 
+        let requiredTrait = genome.epiTrait[pIdx];
         let requiredThresh = genome.epiThreshold[pIdx];
-        if (n.traits[requiredTrait] < requiredThresh) continue; 
+        if (n.traits[requiredTrait] < requiredThresh) continue;
 
         // Helper to read sensors (normalized 0.0 to 1.0)
         let readSensor = (sensorType) => {
-            switch(sensorType) {
-                case SENSOR_SIG_PHOTO:   return Math.min(1.0, n.receivedSignals[0] || 0);
-                case SENSOR_SIG_BRANCH:  return Math.min(1.0, n.receivedSignals[1] || 0);
+            switch (sensorType) {
+                case SENSOR_SIG_PHOTO: return Math.min(1.0, n.receivedSignals[0] || 0);
+                case SENSOR_SIG_BRANCH: return Math.min(1.0, n.receivedSignals[1] || 0);
                 case SENSOR_SIG_DEFENSE: return Math.min(1.0, n.receivedSignals[2] || 0);
                 case SENSOR_SIG_STORAGE: return Math.min(1.0, n.receivedSignals[3] || 0);
-                case SENSOR_SIG_ROOT:    return Math.min(1.0, n.receivedSignals[4] || 0);
-                case SENSOR_SIG_SEED:    return Math.min(1.0, n.receivedSignals[5] || 0);
+                case SENSOR_SIG_ROOT: return Math.min(1.0, n.receivedSignals[4] || 0);
+                case SENSOR_SIG_SEED: return Math.min(1.0, n.receivedSignals[5] || 0);
                 case SENSOR_SIG_SENSING: return Math.min(1.0, n.receivedSignals[6] || 0);
-                case SENSOR_SIG_MOTILE:  return Math.min(1.0, n.receivedSignals[7] || 0);
-                case SENSOR_SUGAR:       return Math.max(0, Math.min(1.0, n.sugar / Math.max(1, n.getSugarCapacity())));
-                case SENSOR_WATER:       return Math.max(0, Math.min(1.0, n.water / Math.max(1, n.getWaterCapacity())));
-                case SENSOR_AGE:         return Math.min(1.0, n.age / genome.globalParams[0]);
-                case SENSOR_SIZE:        return Math.min(1.0, n.size / n.getSizeCap());
-                case SENSOR_STRESS:      return Math.min(1.0, n.stress || 0);
+                case SENSOR_SIG_MOTILE: return Math.min(1.0, n.receivedSignals[7] || 0);
+                case SENSOR_SUGAR: return Math.max(0, Math.min(1.0, n.sugar / Math.max(1, n.getSugarCapacity())));
+                case SENSOR_WATER: return Math.max(0, Math.min(1.0, n.water / Math.max(1, n.getWaterCapacity())));
+                case SENSOR_AGE: return Math.min(1.0, n.age / genome.globalParams[0]);
+                case SENSOR_SIZE: return Math.min(1.0, n.size / n.getSizeCap());
+                case SENSOR_STRESS: return Math.min(1.0, n.stress || 0);
                 case SENSOR_IS_ATTACHED: return n.parentNode ? 1.0 : 0.0;
-                case SENSOR_ENV_LIGHT:   return Math.min(1.0, getLightAt(n.x, n.y));
-                case SENSOR_ENV_WATER:   return Math.min(1.0, envParams.waterMaxCapacity > 0 ? getWaterAt(n.x, n.y) / envParams.waterMaxCapacity : 0);
-                case SENSOR_ENV_NUTRIENT:return Math.min(1.0, typeof getNutrientAt === 'function' ? getNutrientAt(n.x, n.y) : 0);
-                case SENSOR_ALWAYS:      return 1.0;
+                case SENSOR_ENV_LIGHT: return Math.min(1.0, getLightAt(n.x, n.y));
+                case SENSOR_ENV_WATER: return Math.min(1.0, envParams.waterMaxCapacity > 0 ? getWaterAt(n.x, n.y) / envParams.waterMaxCapacity : 0);
+                case SENSOR_ENV_NUTRIENT: return Math.min(1.0, typeof getNutrientAt === 'function' ? getNutrientAt(n.x, n.y) : 0);
+                case SENSOR_ALWAYS: return 1.0;
                 default: return 0.0;
             }
         };
@@ -555,7 +555,7 @@ function evaluateNodeGenetics(n, genome, nodeAudit) {
             ];
             if (nodeAudit) nodeAudit.firedRuleIndex = pIdx;
             break; // Stop evaluating lower priority pipelines once we decide to grow
-            
+
         } else if (act === ACT_DETACH) {
             if (n.parentNode) {
                 if (typeof detachNodeFromParent === 'function') detachNodeFromParent(n);
@@ -569,7 +569,7 @@ function evaluateNodeGenetics(n, genome, nodeAudit) {
         } else if (act === ACT_STORE) {
             n.wantsToGrow = false; // Banking resources
             if (nodeAudit) nodeAudit.firedRuleIndex = pIdx;
-            break; 
+            break;
         } else if (act === ACT_ADJUST_PROPERTY) {
             // Future implementation
             if (nodeAudit) nodeAudit.firedRuleIndex = pIdx;
@@ -614,18 +614,18 @@ function updateSimulation() {
 
         // Respiration costs sugar and water based on metabolic mass (size) and traits
         let respRate = n.getMetabolicRate();
-        
+
         // --- METABOLIC PENALTY FOR EXTREME PHYSICS ---
         // Evolving massive xylem pipes or rapid canalization significantly increases base metabolic cost
         if (n.genome && n.genome.globalParams) {
             let hydraulic = n.genome.globalParams[2] || 1.3;
             let canalization = n.genome.globalParams[5] || 0.03;
             let metabolicMultiplier = n.genome.globalParams[7] || 1.0;
-            
-            let penalty = (hydraulic * 0.005) + (canalization * 0.1); 
+
+            let penalty = (hydraulic * 0.005) + (canalization * 0.1);
             respRate = (respRate * metabolicMultiplier) + penalty;
         }
-        
+
         n.water -= respRate;
         n.sugar -= respRate;
 
@@ -792,7 +792,7 @@ function updateSimulation() {
         }
 
         n.wantsToGrow = false;
-        
+
         // Pass nodeAudit object to track which pipeline fired for the inspector UI
         evaluateNodeGenetics(n, n.genome, (nodeAudit && n === inspectedNode) ? nodeAudit : null);
     }
@@ -984,8 +984,8 @@ function updateSimulation() {
                         let endowmentWater = Math.min(n.water * 0.2, child.getWaterCapacity() * 0.5);
                         n.sugar = Math.max(0, n.sugar - endowmentSugar);
                         n.water = Math.max(0, n.water - endowmentWater);
-                        child.sugar = Math.max(buildCost * 0.1, endowmentSugar); 
-                        child.water = Math.max(buildCost * 0.1, endowmentWater); 
+                        child.sugar = Math.max(buildCost * 0.1, endowmentSugar);
+                        child.water = Math.max(buildCost * 0.1, endowmentWater);
                     }
 
                     // Align the child's parent connector pointing directly back to parent at Slot 0 (6 o'clock)

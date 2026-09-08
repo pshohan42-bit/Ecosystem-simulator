@@ -23,37 +23,149 @@ const DEFAULT_SEED_BOOK = [
         size: 6,
         waterFrac: 1,
         sugarFrac: 1,
-        traits: [0.1, 0.08, 0, 0, 0.22, 0.1, 0.5, 0],
-        genomeParams: {
-            sizeMaturityThreshold: 0.95,
-            hydraulicConductivity: 1.3,
-            sugarConductivity: 0.7,
-            transpirationRate: 0.0035,
-            canalizationRate: 0.03,
-            connectorDecayRate: 0.0008,
-            maxAge: 28000,
-            signalEmissionRate: [1, 1.2, 1, 1, 1, 1.2, 1.2, 1],
-            signalDecayRate: [0.015, 0.01, 0.015, 0.015, 0.015, 0.012, 0.012, 0.015],
-            signalRange: [250, 300, 250, 250, 250, 280, 280, 250],
-            slotFiringOrder: [2, 4, 3, 1, 5, 0]
-        },
+        traits: [0.100, 0.080, 0.000, 0.000, 0.220, 0.100, 0.500, 0.000],
+        genomeParams: {"sizeMaturityThreshold":0.95,"hydraulicConductivity":1.3,"sugarConductivity":0.7,"transpirationRate":0.0035,"canalizationRate":0.03,"connectorDecayRate":0.0008,"maxAge":28000,"signalEmissionRate":[1,1.2,1,1,1,1.2,1.2,1],"signalDecayRate":[0.015,0.01,0.015,0.015,0.015,0.012,0.012,0.015],"signalRange":[250,300,250,250,250,280,280,250],"slotFiringOrder":[2,4,3,1,5,0]},
         pipelines: [
-            { active: true, epiTrait: 6, epiThreshold: 0.4, sensor1: 13, operator1: 1, threshold1: 0.0, sensor2: 11, operator2: 1, threshold2: 0.8, actionType: 1, targetSlot: 0, traitBias: [0,0,0,0,0,0,0,0] },
-            { active: true, epiTrait: 6, epiThreshold: 0.4, sensor1: 13, operator1: 0, threshold1: 1.0, sensor2: 4, operator2: 0, threshold2: 0.5, actionType: 0, targetSlot: 1, traitBias: [0, 0, 0, 0, 0, 1.0, 0, 0] },
-            { active: true, epiTrait: 6, epiThreshold: 0.4, sensor1: 13, operator1: 0, threshold1: 1.0, sensor2: 0, operator2: 0, threshold2: 0.05, actionType: 0, targetSlot: 2, traitBias: [0.8, 0.1, 0, 0, 0.1, 0, 0, 0] },
-            { active: true, epiTrait: 6, epiThreshold: 0.4, sensor1: 13, operator1: 0, threshold1: 1.0, sensor2: 8, operator2: 1, threshold2: 0.6, actionType: 0, targetSlot: 3, traitBias: [0.1, 0.7, 0, 0, 0.1, 0, 0.1, 0] },
-            { active: true, epiTrait: 1, epiThreshold: 0.4, sensor1: 0, operator1: 0, threshold1: 0.8, sensor2: 8, operator2: 1, threshold2: 0.25, actionType: 0, targetSlot: 4, traitBias: [0.8, 0.1, 0, 0, 0.1, 0, 0, 0] },
-            { active: true, epiTrait: 1, epiThreshold: 0.4, sensor1: 10, operator1: 1, threshold1: 0.4, sensor2: 8, operator2: 1, threshold2: 0.6, actionType: 0, targetSlot: 2, traitBias: [0.1, 0.08, 0, 0, 0.22, 0.1, 0.5, 0] },
-            { active: true, epiTrait: 1, epiThreshold: 0.4, sensor1: 1, operator1: 0, threshold1: 0.9, sensor2: 8, operator2: 1, threshold2: 0.7, actionType: 0, targetSlot: 3, traitBias: [0.1, 0.7, 0, 0, 0.1, 0, 0.1, 0] },
-            { active: true, epiTrait: 1, epiThreshold: 0.2, sensor1: 9, operator1: 0, threshold1: 0.5, sensor2: 4, operator2: 0, threshold2: 0.4, actionType: 0, targetSlot: 1, traitBias: [0, 0, 0, 0, 0, 1.0, 0, 0] },
-            { active: true, epiTrait: 1, epiThreshold: 0.2, sensor1: 9, operator1: 0, threshold1: 0.5, sensor2: 4, operator2: 0, threshold2: 0.4, actionType: 0, targetSlot: 5, traitBias: [0, 0, 0, 0, 0, 1.0, 0, 0] },
-            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
-            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
-            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
-            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
-            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
-            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] },
-            { active: false, epiTrait: 0, epiThreshold: 0.5, sensor1: 17, operator1: 1, threshold1: 0.0, sensor2: 17, operator2: 1, threshold2: 0.0, actionType: 0, targetSlot: 0, traitBias: [0.125,0.125,0.125,0.125,0.125,0.125,0.125,0.125] }
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 1, threshold1: 0.00, sensor2: 11, operator2: 1, threshold2: 0.80, actionType: 1, targetSlot: 0, traitBias: [0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 4, operator2: 0, threshold2: 0.50, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 0, operator2: 0, threshold2: 0.05, actionType: 0, targetSlot: 2, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 0, operator1: 0, threshold1: 0.80, sensor2: 8, operator2: 1, threshold2: 0.25, actionType: 0, targetSlot: 4, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 10, operator1: 1, threshold1: 0.40, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 2, traitBias: [0.100,0.080,0.000,0.000,0.220,0.100,0.500,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 1, operator1: 0, threshold1: 0.90, sensor2: 8, operator2: 1, threshold2: 0.70, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.20, sensor1: 9, operator1: 0, threshold1: 0.50, sensor2: 4, operator2: 0, threshold2: 0.40, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.20, sensor1: 9, operator1: 0, threshold1: 0.50, sensor2: 4, operator2: 0, threshold2: 0.40, actionType: 0, targetSlot: 5, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 1, threshold1: 0.00, sensor2: 11, operator2: 1, threshold2: 0.80, actionType: 1, targetSlot: 0, traitBias: [0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 4, operator2: 0, threshold2: 0.50, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 0, operator2: 0, threshold2: 0.05, actionType: 0, targetSlot: 2, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 0, operator1: 0, threshold1: 0.80, sensor2: 8, operator2: 1, threshold2: 0.25, actionType: 0, targetSlot: 4, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 10, operator1: 1, threshold1: 0.40, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 2, traitBias: [0.100,0.080,0.000,0.000,0.220,0.100,0.500,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 1, operator1: 0, threshold1: 0.90, sensor2: 8, operator2: 1, threshold2: 0.70, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] }
+        ]
+    },
+    {
+        id: "deep_root_anchor",
+        name: "Deep Root Anchor",
+        icon: "🥔",
+        category: "Custom",
+        author: "User",
+        description: "Invests heavily in underground root networks before creeping. Slow to start, but highly drought resistant.",
+        size: 6,
+        waterFrac: 1,
+        sugarFrac: 1,
+        traits: [0.100, 0.050, 0.000, 0.000, 0.350, 0.400, 0.100, 0.000],
+        genomeParams: {"sizeMaturityThreshold":0.95,"hydraulicConductivity":1.8,"sugarConductivity":0.7,"transpirationRate":0.002,"canalizationRate":0.03,"connectorDecayRate":0.0008,"maxAge":35000,"signalEmissionRate":[1,1.2,1,1,1,1.2,1.2,1],"signalDecayRate":[0.015,0.01,0.015,0.015,0.015,0.012,0.012,0.015],"signalRange":[250,300,250,250,250,280,280,250],"slotFiringOrder":[2,4,3,1,5,0]},
+        pipelines: [
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 1, threshold1: 0.00, sensor2: 11, operator2: 1, threshold2: 0.80, actionType: 1, targetSlot: 0, traitBias: [0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 4, operator2: 0, threshold2: 0.50, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 0, operator2: 0, threshold2: 0.05, actionType: 0, targetSlot: 2, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 0, operator1: 0, threshold1: 0.80, sensor2: 8, operator2: 1, threshold2: 0.25, actionType: 0, targetSlot: 4, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 10, operator1: 1, threshold1: 0.40, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 2, traitBias: [0.100,0.080,0.000,0.000,0.220,0.100,0.500,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 1, operator1: 0, threshold1: 0.90, sensor2: 8, operator2: 1, threshold2: 0.70, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.20, sensor1: 9, operator1: 0, threshold1: 0.50, sensor2: 4, operator2: 0, threshold2: 0.40, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.20, sensor1: 9, operator1: 0, threshold1: 0.50, sensor2: 4, operator2: 0, threshold2: 0.40, actionType: 0, targetSlot: 5, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 1, threshold1: 0.00, sensor2: 11, operator2: 1, threshold2: 0.80, actionType: 1, targetSlot: 0, traitBias: [0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 4, operator2: 0, threshold2: 0.50, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 0, operator2: 0, threshold2: 0.05, actionType: 0, targetSlot: 2, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 0, operator1: 0, threshold1: 0.80, sensor2: 8, operator2: 1, threshold2: 0.25, actionType: 0, targetSlot: 4, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 10, operator1: 1, threshold1: 0.40, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 2, traitBias: [0.100,0.080,0.000,0.000,0.220,0.100,0.500,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 1, operator1: 0, threshold1: 0.90, sensor2: 8, operator2: 1, threshold2: 0.70, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] }
+        ]
+    },
+    {
+        id: "strangling_canopy",
+        name: "Strangling Canopy",
+        icon: "🌳",
+        category: "Custom",
+        author: "User",
+        description: "Aggressive vertical climbing and heavy leaf production. High sugar output but requires constant water supply.",
+        size: 6,
+        waterFrac: 1,
+        sugarFrac: 1,
+        traits: [0.450, 0.350, 0.000, 0.000, 0.100, 0.050, 0.050, 0.000],
+        genomeParams: {"sizeMaturityThreshold":0.95,"hydraulicConductivity":1.5,"sugarConductivity":1.2,"transpirationRate":0.005,"canalizationRate":0.03,"connectorDecayRate":0.0008,"maxAge":28000,"signalEmissionRate":[1,1.2,1,1,1,1.2,1.2,1],"signalDecayRate":[0.015,0.01,0.015,0.015,0.015,0.012,0.012,0.015],"signalRange":[250,300,250,250,250,280,280,250],"slotFiringOrder":[2,4,3,1,5,0]},
+        pipelines: [
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 1, threshold1: 0.00, sensor2: 11, operator2: 1, threshold2: 0.80, actionType: 1, targetSlot: 0, traitBias: [0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 4, operator2: 0, threshold2: 0.50, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 0, operator2: 0, threshold2: 0.05, actionType: 0, targetSlot: 2, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 0, operator1: 0, threshold1: 0.80, sensor2: 8, operator2: 1, threshold2: 0.25, actionType: 0, targetSlot: 4, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 10, operator1: 1, threshold1: 0.40, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 2, traitBias: [0.100,0.080,0.000,0.000,0.220,0.100,0.500,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 1, operator1: 0, threshold1: 0.90, sensor2: 8, operator2: 1, threshold2: 0.70, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.20, sensor1: 9, operator1: 0, threshold1: 0.50, sensor2: 4, operator2: 0, threshold2: 0.40, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.20, sensor1: 9, operator1: 0, threshold1: 0.50, sensor2: 4, operator2: 0, threshold2: 0.40, actionType: 0, targetSlot: 5, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 1, threshold1: 0.00, sensor2: 11, operator2: 1, threshold2: 0.80, actionType: 1, targetSlot: 0, traitBias: [0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 4, operator2: 0, threshold2: 0.50, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 0, operator2: 0, threshold2: 0.05, actionType: 0, targetSlot: 2, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 0, operator1: 0, threshold1: 0.80, sensor2: 8, operator2: 1, threshold2: 0.25, actionType: 0, targetSlot: 4, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 10, operator1: 1, threshold1: 0.40, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 2, traitBias: [0.100,0.080,0.000,0.000,0.220,0.100,0.500,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 1, operator1: 0, threshold1: 0.90, sensor2: 8, operator2: 1, threshold2: 0.70, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] }
+        ]
+    },
+    {
+        id: "desert_creeper",
+        name: "Desert Creeper",
+        icon: "🌵",
+        category: "Custom",
+        author: "User",
+        description: "Low to the ground, extremely conservative with water. Very slow growth but survives harsh dry patches.",
+        size: 6,
+        waterFrac: 1,
+        sugarFrac: 1,
+        traits: [0.050, 0.050, 0.000, 0.000, 0.600, 0.100, 0.200, 0.000],
+        genomeParams: {"sizeMaturityThreshold":0.98,"hydraulicConductivity":1.3,"sugarConductivity":0.7,"transpirationRate":0.0005,"canalizationRate":0.03,"connectorDecayRate":0.0008,"maxAge":40000,"signalEmissionRate":[1,1.2,1,1,1,1.2,1.2,1],"signalDecayRate":[0.015,0.01,0.015,0.015,0.015,0.012,0.012,0.015],"signalRange":[250,300,250,250,250,280,280,250],"slotFiringOrder":[2,4,3,1,5,0]},
+        pipelines: [
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 1, threshold1: 0.00, sensor2: 11, operator2: 1, threshold2: 0.80, actionType: 1, targetSlot: 0, traitBias: [0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 4, operator2: 0, threshold2: 0.50, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 0, operator2: 0, threshold2: 0.05, actionType: 0, targetSlot: 2, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 0, operator1: 0, threshold1: 0.80, sensor2: 8, operator2: 1, threshold2: 0.25, actionType: 0, targetSlot: 4, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 10, operator1: 1, threshold1: 0.40, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 2, traitBias: [0.100,0.080,0.000,0.000,0.220,0.100,0.500,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 1, operator1: 0, threshold1: 0.90, sensor2: 8, operator2: 1, threshold2: 0.70, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.20, sensor1: 9, operator1: 0, threshold1: 0.50, sensor2: 4, operator2: 0, threshold2: 0.40, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.20, sensor1: 9, operator1: 0, threshold1: 0.50, sensor2: 4, operator2: 0, threshold2: 0.40, actionType: 0, targetSlot: 5, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 1, threshold1: 0.00, sensor2: 11, operator2: 1, threshold2: 0.80, actionType: 1, targetSlot: 0, traitBias: [0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 4, operator2: 0, threshold2: 0.50, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 0, operator2: 0, threshold2: 0.05, actionType: 0, targetSlot: 2, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 0, operator1: 0, threshold1: 0.80, sensor2: 8, operator2: 1, threshold2: 0.25, actionType: 0, targetSlot: 4, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 10, operator1: 1, threshold1: 0.40, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 2, traitBias: [0.100,0.080,0.000,0.000,0.220,0.100,0.500,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 1, operator1: 0, threshold1: 0.90, sensor2: 8, operator2: 1, threshold2: 0.70, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] }
+        ]
+    },
+    {
+        id: "rapid_weed",
+        name: "Rapid Weed",
+        icon: "🌼",
+        category: "Custom",
+        author: "User",
+        description: "Lives fast, dies young. Pours all resources into rapid seed production. Spreads quickly but dies off.",
+        size: 6,
+        waterFrac: 1,
+        sugarFrac: 1,
+        traits: [0.100, 0.100, 0.000, 0.000, 0.050, 0.050, 0.700, 0.000],
+        genomeParams: {"sizeMaturityThreshold":0.95,"hydraulicConductivity":1.3,"sugarConductivity":0.7,"transpirationRate":0.0035,"canalizationRate":0.08,"connectorDecayRate":0.005,"maxAge":8000,"signalEmissionRate":[1,1.2,1,1,1,1.2,1.2,1],"signalDecayRate":[0.015,0.01,0.015,0.015,0.015,0.012,0.012,0.015],"signalRange":[250,300,250,250,250,280,280,250],"slotFiringOrder":[2,4,3,1,5,0]},
+        pipelines: [
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 1, threshold1: 0.00, sensor2: 11, operator2: 1, threshold2: 0.80, actionType: 1, targetSlot: 0, traitBias: [0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 4, operator2: 0, threshold2: 0.50, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 0, operator2: 0, threshold2: 0.05, actionType: 0, targetSlot: 2, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: true, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 0, operator1: 0, threshold1: 0.80, sensor2: 8, operator2: 1, threshold2: 0.25, actionType: 0, targetSlot: 4, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 10, operator1: 1, threshold1: 0.40, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 2, traitBias: [0.100,0.080,0.000,0.000,0.220,0.100,0.500,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.40, sensor1: 1, operator1: 0, threshold1: 0.90, sensor2: 8, operator2: 1, threshold2: 0.70, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.20, sensor1: 9, operator1: 0, threshold1: 0.50, sensor2: 4, operator2: 0, threshold2: 0.40, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: true, epiTrait: 1, epiThreshold: 0.20, sensor1: 9, operator1: 0, threshold1: 0.50, sensor2: 4, operator2: 0, threshold2: 0.40, actionType: 0, targetSlot: 5, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 1, threshold1: 0.00, sensor2: 11, operator2: 1, threshold2: 0.80, actionType: 1, targetSlot: 0, traitBias: [0.000,0.000,0.000,0.000,0.000,0.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 4, operator2: 0, threshold2: 0.50, actionType: 0, targetSlot: 1, traitBias: [0.000,0.000,0.000,0.000,0.000,1.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 0, operator2: 0, threshold2: 0.05, actionType: 0, targetSlot: 2, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: false, epiTrait: 6, epiThreshold: 0.40, sensor1: 13, operator1: 0, threshold1: 1.00, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 0, operator1: 0, threshold1: 0.80, sensor2: 8, operator2: 1, threshold2: 0.25, actionType: 0, targetSlot: 4, traitBias: [0.800,0.100,0.000,0.000,0.100,0.000,0.000,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 10, operator1: 1, threshold1: 0.40, sensor2: 8, operator2: 1, threshold2: 0.60, actionType: 0, targetSlot: 2, traitBias: [0.100,0.080,0.000,0.000,0.220,0.100,0.500,0.000] },
+            { active: false, epiTrait: 1, epiThreshold: 0.40, sensor1: 1, operator1: 0, threshold1: 0.90, sensor2: 8, operator2: 1, threshold2: 0.70, actionType: 0, targetSlot: 3, traitBias: [0.100,0.700,0.000,0.000,0.100,0.000,0.100,0.000] }
         ]
     }
 ];
@@ -110,7 +222,7 @@ const createCustomGenome = createGenomeFromConfig;
  */
 function loadSeedBookLibrary() {
     try {
-        let saved = localStorage.getItem('ecosystem_seed_book_v29');
+        let saved = localStorage.getItem('ecosystem_seed_book_v33');
         if (saved) {
             let parsed = JSON.parse(saved);
             if (Array.isArray(parsed) && parsed.length > 0) {
@@ -128,7 +240,7 @@ function loadSeedBookLibrary() {
 
 function saveSeedBookLibrary() {
     try {
-        localStorage.setItem('ecosystem_seed_book_v29', JSON.stringify(seedBookLibrary));
+        localStorage.setItem('ecosystem_seed_book_v33', JSON.stringify(seedBookLibrary));
     } catch (e) {
         console.warn("Could not save Seed Book to localStorage:", e);
     }
