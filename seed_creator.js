@@ -1255,6 +1255,7 @@ function initSeedCreatorWorkspace() {
         renderUniversalMatrixGrid();
         syncUniversalJson();
     }
+    window.syncSeedCreatorUI = syncSeedCreatorUI;
 
     // Synchronize slider and input DOM elements without touching the active textarea
     function syncSeedCreatorUIElements() {
@@ -1479,7 +1480,9 @@ function setActiveSeed(seedId) {
     customSeedConfig = JSON.parse(JSON.stringify(seed));
     updateActiveBanners();
     renderSeedBookGrid();
-    syncSeedCreatorUI();
+    if (typeof window.syncSeedCreatorUI === 'function') {
+        window.syncSeedCreatorUI();
+    }
 }
 
 /**

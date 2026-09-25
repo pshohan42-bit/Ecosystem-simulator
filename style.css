@@ -362,14 +362,30 @@ input[type="range"]::-webkit-slider-thumb:hover {
     height: 100%;
     position: relative;
     background-color: var(--bg-dark);
+    overflow: hidden;
 }
 
-canvas {
+#webgl-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
     display: block;
+    pointer-events: none;
+    z-index: 1;
+}
+
+#main-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    z-index: 2;
     cursor: grab;
 }
 
-canvas:active {
+#main-canvas:active {
     cursor: grabbing;
 }
 

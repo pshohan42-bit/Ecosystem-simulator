@@ -34,7 +34,11 @@ function setup() {
  * Executes simulation ticks based on speed multiplier and handles viewport transformation.
  */
 function draw() {
-    background(8, 7, 5); // Dark earth theme background
+    if (typeof gl !== 'undefined' && gl) {
+        clear(); // Clear 2D overlay canvas to keep transparent for WebGL
+    } else {
+        background(8, 7, 5); // Dark earth theme fallback
+    }
 
     let dt = deltaTime * 0.001; // elapsed frame time in seconds
     
@@ -325,5 +329,8 @@ function windowResized() {
     let container = document.getElementById('canvas-container');
     if (container) {
         resizeCanvas(container.clientWidth, container.clientHeight);
+        if (typeof resizeRenderer === 'function') {
+            resizeRenderer(container.clientWidth, container.clientHeight);
+        }
     }
 }

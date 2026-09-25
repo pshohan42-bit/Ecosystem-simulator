@@ -2,6 +2,36 @@
 
 Cellular, biophysical ecosystem simulator modeling plants and cellular organisms with 8-trait metabolic matrices, Verlet spring physics, fluid transport (xylem/phloem), and genetic developmental rule engines.
 
+## [2026-09-09 10:31]
+- Did: Enabled `OES_texture_float_linear` in `renderer.js` with fallback filtering, bound `TEXTURE0`/`u_fieldTex`, smoothed biome transitions in `FIELD_FS`, fixed the `VAL` button text in `ui.js`, and bumped cache-busters to `renderer.js?v=12` and `ui.js?v=6`.
+- Why: WebGL2 requires `OES_texture_float_linear` for `LINEAR` sampling of `RGBA32F` textures; without it texture completeness failed and sampled as zeros, rendering the background flat sandy beige rather than hydrological water.
+- Next: Await user feedback.
+
+## [2026-09-08 23:34]
+- Did: Reduced distance spring stiffness to 0.25 (from 0.50) and angular joint stiffness to 0.06 (from 0.15) across `world_genome.js` and `simulation.js`, bumped constants storage key to `v4`, and updated `index.html` cache-busters to `v7`.
+- Why: User requested reduced stiffness and angular stiffness for natural, organic swaying and flexible branch bending while maintaining structural stability.
+- Next: Await user feedback.
+
+## [2026-09-08 23:23]
+- Did: Fixed `syncSeedCreatorUI` ReferenceError in `seed_creator.js` by checking `window.syncSeedCreatorUI` in `setActiveSeed`, and bumped cache-buster in `index.html` to `v10`.
+- Why: `syncSeedCreatorUI` is declared inside `initSeedCreatorWorkspace()` closure, causing direct calls outside that scope to throw an uncaught ReferenceError when clicking seed cards.
+- Next: Await user feedback.
+
+## [2026-09-08 22:44]
+- Did: Fixed connector rendering in `renderer.js` by moving `abs()` edge distance calculation to the fragment shader, increasing minimum screen thickness to 2.0px, and re-enabling animated water/sugar flow particles.
+- Why: Vertex shader evaluated `abs(a_vertex.x) * 2.0` on all vertices to 1.0, causing the fragment shader to interpolate 1.0 everywhere and output alpha = 0 (100% transparent).
+- Next: Verify connector rendering with the user.
+
+## [2026-09-08 22:26]
+- Did: Implemented Phase 1 WebGL2 instanced rendering engine in `renderer.js`, configured dual-layer canvas architecture in `index.html`/`style.css`, and hooked viewport management in `app.js`.
+- Why: Achieve 50x-100x hardware-accelerated rendering throughput (60 FPS at 15,000+ ticks with multi-plant ecosystems) while retaining full 2D interactivity.
+- Next: Await user feedback and proceed to Phase 2 (Environment GPU compute / fluid diffusion shaders).
+
+## [2026-09-08 17:51]
+- Did: Formulated and documented Phase 1 WebGL2 Instanced Rendering architecture in implementation_plan.md.
+- Why: Comply with user directive to specify implementation steps before modifying code and prepare GPU transition for 100x rendering speedup.
+- Next: Await user approval to execute Phase 1 WebGL2 renderer implementation.
+
 ## [2026-08-19 02:42]
 - Did: Removed the "magical" 60% minimum capacity endowment from newborn organs, returning to proportional physical scaling. Increased the global fallback and UI default of `stressGrowthInhibition` from 0.45 to 0.70. Bumped cache-busters and localStorage keys to `v3` to enforce this.
 - Why: User requested `maxGrowthStress = 0.70` and pointed out that because storage capacity scales linearly with organ physical size, an organ naturally has a tiny absolute storage when young, meaning it requires less absolute sugar to reach a "healthy" unstressed fullness ratio. A 0.70 stress limit allows young buds to start growing on proportional natural resources without needing a magically inflated starting reservoir.

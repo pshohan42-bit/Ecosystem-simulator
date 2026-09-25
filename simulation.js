@@ -1418,7 +1418,7 @@ function computePhysics() {
             let restLength = (n.size + p.size + 2.0) * n.getConnectorLengthMultiplier();
 
             let diff = (dist - restLength) / dist;
-            let baseDistStiff = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.distanceSpringStiffness !== undefined) ? WorldGenome.constants.distanceSpringStiffness : 0.50;
+            let baseDistStiff = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.distanceSpringStiffness !== undefined) ? WorldGenome.constants.distanceSpringStiffness : 0.25;
             let stiffness = baseDistStiff * n.getStructuralRigidity();
 
             let offsetX = dx * diff * stiffness;
@@ -1483,7 +1483,7 @@ function computePhysics() {
                 while (dAng < -Math.PI) dAng += Math.PI * 2;
 
                 let dist = Math.sqrt(dx * dx + dy * dy);
-                let baseAngStiff = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.angularSpringStiffness !== undefined) ? WorldGenome.constants.angularSpringStiffness : 0.15;
+                let baseAngStiff = (typeof WorldGenome !== 'undefined' && WorldGenome.constants && WorldGenome.constants.angularSpringStiffness !== undefined) ? WorldGenome.constants.angularSpringStiffness : 0.06;
                 let rigidity = (typeof c.getStructuralRigidity === 'function') ? c.getStructuralRigidity() : 1.0;
                 let restoreStiffness = baseAngStiff * rigidity;
 

@@ -408,7 +408,7 @@ const UNIVERSAL_CONSTANT_DEFS = [
         catLabel: '🌐 Mechanical Physics & Forces',
         key: 'distanceSpringStiffness',
         label: 'Distance Spring Stiffness',
-        default: 0.50,
+        default: 0.25,
         step: 0.05,
         min: 0.05,
         max: 1.00,
@@ -420,7 +420,7 @@ const UNIVERSAL_CONSTANT_DEFS = [
         catLabel: '🌐 Mechanical Physics & Forces',
         key: 'angularSpringStiffness',
         label: 'Angular Joint Stiffness',
-        default: 0.15,
+        default: 0.06,
         step: 0.01,
         min: 0.01,
         max: 0.80,
@@ -519,7 +519,7 @@ const WorldGenome = {
 
     saveConstants: function () {
         try {
-            localStorage.setItem('ecosystem_universal_constants_v3', JSON.stringify(this.constants));
+            localStorage.setItem('ecosystem_universal_constants_v4', JSON.stringify(this.constants));
         } catch (e) {
             console.warn("Could not save universal constants:", e);
         }
@@ -551,7 +551,7 @@ const WorldGenome = {
 
     loadConstants: function () {
         try {
-            let saved = localStorage.getItem('ecosystem_universal_constants_v3');
+            let saved = localStorage.getItem('ecosystem_universal_constants_v4');
             if (saved) {
                 let parsed = JSON.parse(saved);
                 if (parsed && typeof parsed === 'object') {

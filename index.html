@@ -96,7 +96,7 @@
             overlay.innerHTML += 'Error: ' + msg + '\nURL: ' + url + '\nLine: ' + lineNo + ':' + columnNo + '\n\n' + (error && error.stack ? error.stack : '') + '\n\n';
             return false;
         };
-        window.addEventListener('unhandledrejection', functio n (event) {
+        window.addEventListener('unhandledrejection', function (event) {
             var overlay = document.getElementById('error-overlay');
             overlay.style.display = 'block';
             overlay.innerHTML += 'Unhandled Promise Rejection: ' + event.reason + '\n\n';
@@ -104,6 +104,7 @@
     </script>
     <div class="app-container">
         <div class="canvas-container" id="canvas-container">
+            <canvas id="webgl-canvas"></canvas>
             <!-- Top Unified Control Bar -->
             <div class="top-bar">
                 <!-- Performance HUD -->
@@ -998,18 +999,18 @@
         </div>
     </div>
 
-    <script src="world_genome.js?v=6"></script>
+    <script src="world_genome.js?v=7"></script>
     <script src="environment.js?v=5"></script>
     <script src="node.js?v=5"></script>
     <script src="genome.js?v=5"></script>
     <script src="signals.js?v=5"></script>
-    <script src="simulation.js?v=6"></script>
-    <script src="renderer.js?v=5"></script>
+    <script src="simulation.js?v=7"></script>
+    <script src="renderer.js?v=12"></script>
     <script src="mutation.js?v=5"></script>
     <script src="species_tree.js?v=5"></script>
-    <script src="ui.js?v=5"></script>
-    <script src="seed_creator.js?v=9"></script>
-    <script src="app.js?v=5"></script>
+    <script src="ui.js?v=6"></script>
+    <script src="seed_creator.js?v=10"></script>
+    <script src="app.js?v=9"></script>
 </body>
 
 </html>

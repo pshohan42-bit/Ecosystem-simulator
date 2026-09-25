@@ -408,7 +408,11 @@ function initSidebar() {
         if (!btn) return;
         btn.addEventListener('click', () => {
             envParams[key] = !envParams[key];
-            btn.textContent = envParams[key] ? 'ON' : 'OFF';
+            if (id === 'toggle-field-values') {
+                btn.textContent = 'VAL';
+            } else {
+                btn.textContent = envParams[key] ? 'ON' : 'OFF';
+            }
             btn.classList.toggle('on', envParams[key]);
             btn.classList.toggle('btn-primary', envParams[key]);
             btn.classList.toggle('btn-secondary', !envParams[key]);
@@ -428,7 +432,11 @@ function initSidebar() {
     function syncToggleBtn(id, key) {
         let btn = document.getElementById(id);
         if (btn && envParams[key] !== undefined) {
-            btn.textContent = envParams[key] ? 'ON' : 'OFF';
+            if (id === 'toggle-field-values') {
+                btn.textContent = 'VAL';
+            } else {
+                btn.textContent = envParams[key] ? 'ON' : 'OFF';
+            }
             btn.classList.toggle('on', envParams[key]);
             btn.classList.toggle('btn-primary', envParams[key]);
             btn.classList.toggle('btn-secondary', !envParams[key]);
